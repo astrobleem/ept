@@ -10,6 +10,9 @@
 #   BUILD   command that builds it, run in the checkout
 #   FILES   "built-file:/install/path ..." pairs; a directory on the left
 #           installs everything in it below the path, e.g. "include:/usr/include"
+#   FETCH   (optional) "<url> <sha256> <path> ..." triples: files the build
+#           needs from the internet. The builder downloads them (https only),
+#           checks the SHA-256 and puts them at <path> in the checkout.
 #   DESC    (optional) one line description, shown by "ept search"
 #   BRANCH  (optional) branch nightlies are built from, default: remote HEAD
 #   STABLE  (optional) set to "no" to publish nightlies only and ignore tags
@@ -25,68 +28,156 @@
 #   stable version  = newest release tag (v1.2, 1.2.3, ...), without a leading v;
 #                     pre-release tags (v0.5dev2, v1.0-rc1, ...) are never stable
 #   nightly version = <commit date>-<short hash> of the branch head
+#
+# Sandbox: code from the projects (BUILD, and the ELKS libc build) only runs in
+# a throwaway container of $IMAGE (see sandbox()): no network, no capabilities,
+# an unprivileged user, a read-only system, and nothing of the host but its own
+# fresh checkout and, read-only, the ELKS tree and toolchain. Git, downloads and
+# publishing happen out here and never run project code. The builder starts
+# those containers through the Docker socket, so $WORK must be mounted at the
+# same path on the host as in this container.
 
 REPO=${REPO:-/repo}
 WORK=${WORK:-/work}
 RECIPES=${RECIPES:-/recipes}
 RECIPES_GIT=${RECIPES_GIT:-}
 RECIPES_SUBDIR=${RECIPES_SUBDIR:-}
-ELKS=${ELKS:-$WORK/elks}
+ELKS=${ELKS:-/elks}			# where builds see the ELKS tree; recipes use $ELKS
 ELKS_GIT=${ELKS_GIT:-https://github.com/ghaerr/elks.git}
 INTERVAL=${INTERVAL:-86400}
+IMAGE=${IMAGE:-ept-builder}		# image the sandboxes run
+SANDBOX_UID=${SANDBOX_UID:-10000}	# user the sandboxes run as
+BUILD_TIMEOUT=${BUILD_TIMEOUT:-3600}	# seconds one sandbox may run
+BUILD_MEMORY=${BUILD_MEMORY:-2g}
+BUILD_CPUS=${BUILD_CPUS:-2}
+BUILD_TMP=${BUILD_TMP:-1g}		# size of the sandbox's /tmp, in memory
+OUT_LIMIT=${OUT_LIMIT:-67108864}	# bytes one package may publish
+FETCH_LIMIT=${FETCH_LIMIT:-268435456}	# bytes one FETCH download may have
 export ELKS
-export PATH=$ELKS/elks/tools/bin:$PATH		# elf2elks, elks-compress
 
 log() { echo "[$(date '+%F %T')] $*"; }
 
-# Clone or update ELKS and rebuild its libc when the tree changed
+# wipe <dir>: remove a directory the builder made below $WORK
+wipe()
+{
+	case "$WORK" in /?*) ;; *) log "ERROR: WORK=$WORK is not an absolute path"; return 1;; esac
+	case "$1/" in
+	"$WORK"/?*/) ;;
+	*) log "ERROR: refusing to remove $1, it is not below $WORK"; return 1;;
+	esac
+	case "/$1/" in */../*|*/./*) log "ERROR: refusing to remove $1"; return 1;; esac
+	rm -rf -- "$1"
+}
+
+# sandbox <label> <log> <command> [docker run options...]
+# Run <command> with bash in a throwaway container of $IMAGE. It has no network
+# and no capabilities, cannot gain privileges, runs as $SANDBOX_UID, has a
+# read-only root filesystem and a private /tmp in memory, and is limited in
+# memory, CPUs, processes and time. It sees nothing of the host but the mounts
+# given in the options. Its output is appended to <log>.
+sandbox()
+{
+	local label=$1 logf=$2 cmd=$3 name rc
+	shift 3
+	name=ept-sandbox-$label-$$
+	docker rm -f "$name" > /dev/null 2>&1
+	timeout "$BUILD_TIMEOUT" docker run --rm --init --name "$name" \
+		--network none --cap-drop ALL --security-opt no-new-privileges \
+		--user "$SANDBOX_UID:$SANDBOX_UID" --read-only \
+		--tmpfs "/tmp:rw,exec,nosuid,nodev,size=$BUILD_TMP" \
+		--memory "$BUILD_MEMORY" --memory-swap "$BUILD_MEMORY" \
+		--cpus "$BUILD_CPUS" --pids-limit 1024 \
+		-e HOME=/tmp -e ELKS="$ELKS" -e TOPDIR="$ELKS" -e CROSSDIR="$ELKS/cross" \
+		-e PATH="$ELKS/elks/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+		"$@" "$IMAGE" bash -c "$cmd" < /dev/null >> "$logf" 2>&1
+	rc=$?
+	[ $rc -eq 124 ] && echo "ept-build: stopped after $BUILD_TIMEOUT seconds" >> "$logf"
+	docker rm -f "$name" > /dev/null 2>&1
+	return $rc
+}
+
+# Make sure sandboxes can be started and see $WORK where this script does
+check_sandbox()
+{
+	local mark=$WORK/.sandbox-check token got
+	docker version > /dev/null 2>&1 || {
+		log "ERROR: cannot run docker; mount /var/run/docker.sock into the builder"
+		return 1
+	}
+	token=$$-$RANDOM-$(date +%s)
+	echo "$token" > "$mark" && chmod 644 "$mark"
+	got=$(docker run --rm --network none -v "$mark:/check:ro" "$IMAGE" cat /check 2>&1)
+	if [ "$got" != "$token" ]; then
+		log "ERROR: a sandbox cannot read $mark: mount WORK at the same path on the host as in the builder, and build the image $IMAGE"
+		log "docker said: $(echo "$got" | head -3)"
+		return 1
+	fi
+}
+
+# The ELKS tree and toolchain that builds use: $WORK/toolchain/<commit> holds
+# elks/, the ELKS tree with its libc built, and ia16-elf/, the toolchain's
+# /usr/ia16-elf with that libc installed. $WORK/toolchain/current names it.
+toolchain() { echo "$WORK/toolchain/$(cat "$WORK/toolchain/current" 2>/dev/null)"; }
+
+# Make a new toolchain directory when ELKS has changed. The ELKS libc is built
+# in a sandbox; git only runs out here, and never again on a tree that was built.
 update_elks()
 {
-	local old new
-	if [ ! -d "$ELKS/.git" ]; then
-		log "cloning ELKS"
-		git clone -q --depth 1 "$ELKS_GIT" "$ELKS" || return 1
-	else
-		old=$(git -C "$ELKS" rev-parse HEAD)
-		git -C "$ELKS" pull -q --ff-only || log "warning: ELKS pull failed, using existing tree"
+	local head cur new tc dir
+	head=$(git ls-remote "$ELKS_GIT" HEAD 2>/dev/null | cut -f1)
+	cur=$(cat "$WORK/toolchain/current" 2>/dev/null)
+	if [ -z "$head" ]; then
+		[ -n "$cur" ] || { log "ERROR: cannot reach $ELKS_GIT"; return 1; }
+		log "warning: cannot reach $ELKS_GIT, using ELKS ${cur:0:7}"
+		return 0
 	fi
-	new=$(git -C "$ELKS" rev-parse HEAD)
-	export TOPDIR=$ELKS CROSSDIR=$ELKS/cross
-	if [ "$old" != "$new" ] || [ ! -f "$ELKS/cross/ia16-elf/lib/elkslibc/libc.a" ]; then
-		log "building ELKS libc at $(git -C "$ELKS" rev-parse --short HEAD)"
-		(
-			cd "$ELKS" || exit 1
-			[ -f .config ] || cp ibmpc-1440.config .config
-			make -s include/autoconf.h < /dev/null &&
-			make -s -C elks/tools all &&	# elf2elks, needed to link
-			make -s libc
-		) > "$WORK/elks-libc.log" 2>&1 || {
-			log "ERROR: ELKS libc build failed, see $WORK/elks-libc.log"
-			tail -20 "$WORK/elks-libc.log" | cut -c1-200
-			return 1
-		}
-	fi
+	[ "$head" = "$cur" ] && [ -d "$WORK/toolchain/$cur/ia16-elf" ] && return 0
+	new=$WORK/toolchain/new
+	wipe "$new" || return 1
+	mkdir -p "$new"
+	git clone -q --depth 1 "$ELKS_GIT" "$new/elks" || { log "ERROR: cannot clone ELKS"; return 1; }
+	head=$(git -C "$new/elks" rev-parse HEAD)
+	log "building ELKS libc at ${head:0:7}"
+	mkdir -p "$new/sysroot"
+	cp -a /usr/ia16-elf "$new/sysroot/ia16-elf" || return 1
+	chown -R "$SANDBOX_UID:$SANDBOX_UID" "$new" || return 1
+	: > "$WORK/elks-libc.log"
+	# installed with DESTDIR=/sysroot, the library goes to /sysroot/ia16-elf
+	sandbox elks "$WORK/elks-libc.log" '
+		set -e
+		cd "$ELKS"
+		[ -f .config ] || cp ibmpc-1440.config .config
+		make -s include/autoconf.h
+		make -s -C elks/tools all	# elf2elks, needed to link
+		make -s libc
+		make -s -C libc DESTDIR=/sysroot install
+	' -v "$new/elks:$ELKS" -v "$new/sysroot:/sysroot" || {
+		log "ERROR: ELKS libc build failed, see $WORK/elks-libc.log"
+		tail -20 "$WORK/elks-libc.log" | cut -c1-200
+		return 1
+	}
 	# Open Watcom large-model libc (libcl.lib), for packages built with owcc.
 	# A failure here only affects those packages, so it is not fatal.
-	if [ -x "$WATCOM/binl64/owcc" ] && { [ "$old" != "$new" ] || [ ! -f "$ELKS/libc/libcl.lib" ]; }; then
-		log "building ELKS libc for Open Watcom"
-		(cd "$ELKS/libc" && PATH=$WATCOM/binl64:$PATH make -s -f watcom.mk MODEL=l) \
-			> "$WORK/elks-owlibc.log" 2>&1 || {
-			log "ERROR: Open Watcom libc build failed, see $WORK/elks-owlibc.log"
-			tail -20 "$WORK/elks-owlibc.log" | cut -c1-200
-		}
-	fi
-	# Replace the libc bundled with the toolchain package by the one just
-	# built, so -melks-libc always means the current ELKS libc. /usr is not
-	# a volume, so this is redone whenever the container is recreated.
-	if [ "$(cat /usr/ia16-elf/lib/elkslibc/.ept-rev 2>/dev/null)" != "$new" ]; then
-		make -s -C "$ELKS/libc" DESTDIR=/usr install >> "$WORK/elks-libc.log" 2>&1 || {
-			log "ERROR: ELKS libc install failed, see $WORK/elks-libc.log"
-			return 1
-		}
-		echo "$new" > /usr/ia16-elf/lib/elkslibc/.ept-rev
-		log "ELKS libc $(git -C "$ELKS" rev-parse --short HEAD) installed"
-	fi
+	: > "$WORK/elks-owlibc.log"
+	sandbox elks-ow "$WORK/elks-owlibc.log" '
+		[ -x "$WATCOM/binl64/owcc" ] || exit 0
+		cd "$ELKS/libc" && PATH=$WATCOM/binl64:$PATH make -s -f watcom.mk MODEL=l
+	' -v "$new/elks:$ELKS" || {
+		log "ERROR: Open Watcom libc build failed, see $WORK/elks-owlibc.log"
+		tail -20 "$WORK/elks-owlibc.log" | cut -c1-200
+	}
+	mv "$new/sysroot/ia16-elf" "$new/ia16-elf" && wipe "$new/sysroot" || return 1
+	# builds only read it; no sandbox user may change it from now on
+	chown -R "$(id -u):$(id -g)" "$new" || return 1
+	tc=$WORK/toolchain/$head
+	wipe "$tc" || return 1
+	mv "$new" "$tc" || return 1
+	echo "$head" > "$WORK/toolchain/current.new" && mv "$WORK/toolchain/current.new" "$WORK/toolchain/current"
+	for dir in "$WORK"/toolchain/*/; do
+		dir=${dir%/}
+		[ "$dir" = "$tc" ] || wipe "$dir"
+	done
+	log "ELKS libc ${head:0:7} ready"
 }
 
 # With RECIPES_GIT set, clone or update that repository and read recipes from it.
@@ -105,31 +196,155 @@ update_recipes()
 	log "recipes at $(git -C "$dir" rev-parse --short HEAD): $(ls "$RECIPES" | grep -c '\.pkg$') packages"
 }
 
-# build_one <name> <git ref> <version> <repo dir>
-build_one()
+# fetch_files <name>: download the recipe's FETCH files to $WORK/fetch, named
+# by their SHA-256, unless they are there already. Sets FETCHED to
+# "<sha256> <path>" lines and FETCH_MOUNTS to the docker options that show the
+# files to the sandbox, which copies them into place.
+fetch_files()
 {
-	local name=$1 ref=$2 version=$3 repo=$4 src=$WORK/src/$1 args=() pair
-	log "$name: building $version from $ref"
-	git -C "$src" checkout -q -f "$ref" && git -C "$src" clean -q -fdx || return 1
-	if ! (cd "$src" && eval "$BUILD") > "$WORK/log/$name.log" 2>&1; then
-		log "ERROR: $name $version build failed, see $WORK/log/$name.log"
-		tail -15 "$WORK/log/$name.log" | cut -c1-200
+	local name=$1 url sum dest file got
+	FETCHED= FETCH_MOUNTS=()
+	set -- $FETCH
+	if [ $(($# % 3)) -ne 0 ]; then
+		log "ERROR: $name: FETCH must be <url> <sha256> <path> triples"
 		return 1
 	fi
-	for pair in $FILES; do
-		if [ -d "$src/${pair%%:*}" ]; then
-			if [ -z "$(find -L "$src/${pair%%:*}" -type f | head -1)" ]; then
-				log "ERROR: $name: ${pair%%:*} contains no files"
+	while [ $# -gt 0 ]; do
+		url=$1 sum=$2 dest=$3
+		shift 3
+		case "$url" in
+		https://*) ;;
+		*) log "ERROR: $name: FETCH $url: only https:// URLs"; return 1;;
+		esac
+		case "$sum" in
+		*[!0-9a-f]*) sum=;;
+		esac
+		if [ ${#sum} -ne 64 ]; then
+			log "ERROR: $name: FETCH $url: $2 is not a SHA-256 (64 lowercase hex digits)"
+			return 1
+		fi
+		case "/$dest/" in
+		//*|*//*|*/../*|*/./*) log "ERROR: $name: FETCH $dest: must be a relative path in the checkout"; return 1;;
+		esac
+		file=$WORK/fetch/$sum
+		if [ ! -f "$file" ]; then
+			log "$name: fetching $url"
+			mkdir -p "$WORK/fetch"
+			if ! curl -fsSL --proto =https --proto-redir =https --max-time 600 \
+					--max-filesize "$FETCH_LIMIT" -o "$file.part" "$url"; then
+				rm -f "$file.part"
+				log "ERROR: $name: cannot download $url"
 				return 1
 			fi
-		elif [ ! -s "$src/${pair%%:*}" ]; then
+			got=$(sha256sum "$file.part" | cut -d' ' -f1)
+			if [ "$got" != "$sum" ]; then
+				rm -f "$file.part"
+				log "ERROR: $name: $url has SHA-256 $got, the recipe expects $sum"
+				return 1
+			fi
+			chmod 644 "$file.part" && mv "$file.part" "$file" || return 1
+		fi
+		FETCHED+="$sum $dest"$'\n'
+		FETCH_MOUNTS+=(-v "$file:/ept/fetch/$sum:ro")
+	done
+}
+
+# check_out <name> <dir>: what the build left in <dir>/1, <dir>/2, ... for the
+# FILES pairs must be plain files or directories, and not too big
+check_out()
+{
+	local name=$1 out=$2 n=0 pair p size
+	for pair in $FILES; do
+		n=$((n + 1))
+		p=$out/$n
+		if [ -L "$p" ] || { [ ! -f "$p" ] && [ ! -d "$p" ]; }; then
 			log "ERROR: $name: build did not produce ${pair%%:*}"
 			return 1
 		fi
-		args+=("$src/${pair%%:*}" "${pair#*:}")
+		if [ -d "$p" ] && [ -z "$(find "$p" \( -type f -o -type l \) | head -1)" ]; then
+			log "ERROR: $name: ${pair%%:*} contains no files"
+			return 1
+		fi
+	done
+	size=$(du -sb "$out" | cut -f1)
+	if [ "$size" -gt "$OUT_LIMIT" ]; then
+		log "ERROR: $name: the files to publish have $size bytes, more than OUT_LIMIT=$OUT_LIMIT"
+		return 1
+	fi
+}
+
+# What a sandbox runs to build: put the FETCH files in place, then BUILD.
+# BUILD runs as before, so its exit status is that of its last command.
+BUILD_SCRIPT='
+printf "%s" "$EPT_FETCHED" | while read -r sum dest; do
+	[ -n "$sum" ] || continue
+	mkdir -p "$(dirname "$dest")" && cp "/ept/fetch/$sum" "$dest" || exit 1
+done || { echo "ept-build: cannot put the FETCH files in place"; exit 1; }
+eval "$EPT_BUILD"'
+
+# What a second sandbox runs to collect the files to publish into /out/<n>,
+# one for each FILES pair. A symlink given in FILES is copied as what it
+# points to, here in the sandbox; symlinks inside a directory stay links,
+# which eptrepo resolves within the package.
+STAGE_SCRIPT='
+n=0
+for pair in $EPT_FILES; do
+	n=$((n + 1))
+	from=${pair%%:*}
+	if [ -d "$from" ]; then
+		cp -RH --preserve=mode "$from" "/out/$n" || exit 1
+	elif [ -f "$from" ] && [ -s "$from" ]; then
+		cp -L --preserve=mode "$from" "/out/$n" || exit 1
+	else
+		echo "ept-build: build did not produce $from"
+	fi
+done'
+
+# build_one <name> <git ref> <version> <repo dir>
+# Build in a fresh copy of the commit, in a sandbox, then publish what FILES names.
+build_one()
+{
+	local name=$1 ref=$2 version=$3 repo=$4 src=$WORK/git/$1 tree=$WORK/build/$1 out=$WORK/out/$1
+	local logf=$WORK/log/$1.log tc commit args=() pair n=0
+	log "$name: building $version from $ref"
+	tc=$(toolchain)
+	[ -d "$tc/ia16-elf" ] || { log "ERROR: no ELKS toolchain yet"; return 1; }
+	commit=$(git -C "$src" rev-parse --verify -q "$ref^{commit}") || { log "ERROR: $name: no commit $ref"; return 1; }
+	fetch_files "$name" || return 1
+	wipe "$tree" && wipe "$out" || return 1
+	# a copy made with fetch, which never shares files with $src
+	mkdir -p "$tree" "$out" &&
+	git -C "$tree" -c init.defaultBranch=ept init -q &&
+	git -C "$tree" fetch -q --tags "$src" '+refs/remotes/origin/*:refs/remotes/origin/*' &&
+	git -C "$tree" checkout -q --detach "$commit" || { log "ERROR: $name: cannot check out $ref"; return 1; }
+	chown -R "$SANDBOX_UID:$SANDBOX_UID" "$tree" "$out" || return 1
+	: > "$logf"
+	if ! sandbox "$name" "$logf" "$BUILD_SCRIPT" -w "$tree" -v "$tree:$tree" \
+			-v "$tc/elks:$ELKS:ro" -v "$tc/ia16-elf:/usr/ia16-elf:ro" "${FETCH_MOUNTS[@]}" \
+			-e EPT_BUILD="$BUILD" -e EPT_FETCHED="$FETCHED"; then
+		log "ERROR: $name $version build failed, see $logf"
+		tail -15 "$logf" | cut -c1-200
+		return 1
+	fi
+	# the build's processes are gone now; collect the files in a new sandbox
+	if ! sandbox "$name-files" "$logf" "$STAGE_SCRIPT" -w "$tree" -v "$tree:$tree:ro" -v "$out:/out" \
+			-e EPT_FILES="$FILES"; then
+		log "ERROR: $name $version: cannot collect the files to publish, see $logf"
+		tail -5 "$logf" | cut -c1-200
+		return 1
+	fi
+	# the files are the builder's now, so nothing running as the sandbox user can change them
+	chown -R "$(id -u):$(id -g)" "$out" || return 1
+	check_out "$name" "$out" || return 1
+	for pair in $FILES; do
+		n=$((n + 1))
+		args+=("$out/$n" "${pair#*:}")
 	done
 	mkdir -p "$repo"
-	eptrepo add ${SKIP:+-s} ${DESC:+-d "$DESC"} "$repo" "$name" "$version" "${args[@]}" && log "$name $version published to $repo"
+	eptrepo add ${SKIP:+-s} ${DESC:+-d "$DESC"} "$repo" "$name" "$version" "${args[@]}" || return 1
+	log "$name $version published to $repo"
+	wipe "$tree"
+	wipe "$out"
 }
 
 # build_recipe <file> [force]
@@ -137,16 +352,20 @@ build_recipe()
 {
 	local recipe=$1 force=$2 name src tag head version dir
 	name=$(basename "$recipe" .pkg)
-	GIT= BUILD= FILES= BRANCH= STABLE= STABLE_TAG= SKIP= DESC=
+	case "$name" in
+	""|*[!A-Za-z0-9._+-]*|.*) log "ERROR: $recipe: bad package name"; return 1;;
+	esac
+	GIT= BUILD= FILES= FETCH= BRANCH= STABLE= STABLE_TAG= SKIP= DESC=
 	. "$recipe"
 	[ "$SKIP" = yes ] || SKIP=
 	if [ -z "$GIT" ] || [ -z "$BUILD" ] || [ -z "$FILES" ]; then
 		log "ERROR: $recipe must set GIT, BUILD and FILES"
 		return 1
 	fi
-	src=$WORK/src/$name
+	# the builder's own clone: only fetched and read, never built in
+	src=$WORK/git/$name
 	if [ ! -d "$src/.git" ]; then
-		git clone -q "$GIT" "$src" || { log "ERROR: $name: cannot clone $GIT"; return 1; }
+		git clone -q --no-checkout "$GIT" "$src" || { log "ERROR: $name: cannot clone $GIT"; return 1; }
 	else
 		git -C "$src" fetch -q --tags --prune origin || { log "ERROR: $name: fetch failed"; return 1; }
 	fi
@@ -193,7 +412,8 @@ build_recipe()
 build_all()
 {
 	local recipe
-	mkdir -p "$WORK/src" "$WORK/log" "$REPO/pool" "$REPO/nightly/pool"
+	mkdir -p "$WORK/git" "$WORK/log" "$REPO/pool" "$REPO/nightly/pool"
+	check_sandbox || return 1
 	update_elks || return 1
 	update_recipes || return 1
 	if [ -n "$1" ]; then

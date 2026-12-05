@@ -1,6 +1,8 @@
 # ept builder: ia16-elf-gcc cross toolchain + scripts that build packages
 # from git and publish them into the repository volume.
-# Build context is the top of the ept source tree (see docker-compose.yml).
+# Build context is the top of the ept source tree (see compose.yaml).
+# The same image runs the builder and, started by it, the throwaway sandboxes
+# that each build runs in (see sandbox() in build.sh).
 
 FROM ubuntu:24.04
 
@@ -27,12 +29,25 @@ RUN mkdir -p $WATCOM \
  && rm -rf $WATCOM/binnt $WATCOM/binnt64 $WATCOM/binp $WATCOM/binw \
  && $WATCOM/binl64/owcc -v 2>&1 | head -1 || true
 
-# ept-build replaces the ELKS libc bundled with the toolchain package by one
-# built from the current ELKS tree, so packages link against up to date code.
+# Docker's command line client, which the builder starts the sandboxes with.
+# Ubuntu only packages it together with the daemon, so it comes from Docker's
+# repository; the key is checked against Docker's published fingerprint.
+RUN install -m 0755 -d /etc/apt/keyrings \
+ && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc \
+ && gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc \
+    | grep -q '^fpr:::::::::9DC858229FC7DD38854AE2D88D81803C0EBFCD88:' \
+ && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo $VERSION_CODENAME) stable" \
+    > /etc/apt/sources.list.d/docker.list \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends docker-ce-cli \
+ && rm -rf /var/lib/apt/lists/*
+
+# Builds link against an ELKS libc built from the current ELKS tree; ept-build
+# keeps it in $WORK/toolchain and shows it to the sandboxes as /usr/ia16-elf.
 COPY server/build.sh /usr/local/bin/ept-build
 COPY server/eptrepo /usr/local/bin/eptrepo
 RUN chmod +x /usr/local/bin/ept-build /usr/local/bin/eptrepo
 
-ENV ELKS=/work/elks
-VOLUME ["/work", "/repo"]
+# where builds see the ELKS tree; recipes refer to it as $ELKS
+ENV ELKS=/elks
 CMD ["ept-build", "loop"]

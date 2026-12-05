@@ -107,6 +107,28 @@ A package is refused, and the old one left as it was, if it has files that canno
 
 `eptrepo html` writes `<repo>/index.html`, the home page a browser gets at `/`: how to get started, the commands, and every package with its release and nightly versions. It is plain HTML that old browsers like ELKSWeb can show. The builder rewrites it after every build cycle; set `EPT_URL` to the address people should use for the repository (default `http://ept-repo.com`).
 
+### The package builder
+
+`server/build.sh` (`ept-build` in the builder container, see `compose.yaml`) builds every recipe in `recipes/` from git and publishes it with `eptrepo`. The fields a recipe sets are listed at the top of the script.
+
+Builds run the projects' own code, so each one runs in a throwaway sandbox container:
+- no network
+- no capabilities, and it cannot gain privileges
+- an unprivileged user
+- a read-only system and a private `/tmp`
+- limits on memory, CPUs, processes and time
+
+It sees only its own fresh copy of the project and, read-only, the ELKS tree and toolchain: not the repository, not the builder's git clones, not other packages. Its files are then collected by a second sandbox, so a build cannot publish anything from outside its sandbox. A malicious project can still publish a bad build of its own package, but nothing more.
+
+A build that needs files from the internet lists them in `FETCH` as `<url> <sha256> <path>`. The builder downloads them over https, refuses one whose SHA-256 differs, and puts them at `<path>` in the checkout before the build starts:
+
+```
+FETCH="https://example.org/lib-1.0.tar.gz 3f2a...e9 deps/lib.tar.gz"
+BUILD="tar xzf deps/lib.tar.gz -C deps && make"
+```
+
+The builder starts the sandboxes through the Docker socket, which makes it as powerful as root on the host: keep the machine for this. Sandboxes mount parts of the work directory by their host path, so `EPT_WORK` (default `/srv/ept-work`) is a host directory mounted at the same path in the builder.
+
 ### License
 
 MIT, see [LICENSE](LICENSE).

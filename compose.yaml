@@ -1,6 +1,12 @@
 # docker compose exec ept-builder ept-build once         # check everything now
 # docker compose exec ept-builder ept-build once <name>  # force a rebuild of one package
-# docker compose exec ept-builder cat /work/log/<name>.log
+# docker compose exec ept-builder cat $EPT_WORK/log/<name>.log
+#
+# The builder runs each build in a throwaway sandbox container, which it starts
+# through the Docker socket. Sandboxes mount parts of the work directory by
+# their host path, so it is a host directory, mounted at the same path inside
+# (EPT_WORK, default /srv/ept-work). Nothing but the builder should be able
+# to write it.
 
 services:
   ept-web:
@@ -15,6 +21,7 @@ services:
 
   ept-builder:
     container_name: ept-builder
+    image: ept-builder      # the sandboxes run this image too
     build:
       context: .
       dockerfile: server/Dockerfile
@@ -23,9 +30,12 @@ services:
       INTERVAL: 86400
       RECIPES_GIT: https://github.com/sammothxc/ept.git
       RECIPES_SUBDIR: recipes
+      WORK: ${EPT_WORK:-/srv/ept-work}
+      IMAGE: ept-builder
     volumes:
       - repo:/repo
-      - work:/work
+      - ${EPT_WORK:-/srv/ept-work}:${EPT_WORK:-/srv/ept-work}
+      - /var/run/docker.sock:/var/run/docker.sock
       - ./recipes:/recipes:ro
 
 networks:
@@ -34,4 +44,3 @@ networks:
 
 volumes:
   repo: null
-  work: null
