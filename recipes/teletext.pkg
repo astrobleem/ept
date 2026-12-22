@@ -1,0 +1,9 @@
+# IBM-compatible colour text console on tty1. Live pages use HTTP.
+DESC="Teletext viewer for 40x25 colour text mode"
+GIT=https://github.com/l00nix/teletext.git
+BUILD='TOPDIR="$ELKS" sh build.sh'
+FILES="build/teletext:/bin/teletext
+README.txt:/lib/teletext/readme.txt
+SERVICES.txt:/lib/teletext/services.txt
+COPYING:/lib/teletext/copying
+NOTICES.txt:/lib/teletext/notices.txt"
