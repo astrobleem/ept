@@ -1,0 +1,18 @@
+DESC="Signal Deck: VGM and MOD player and Modland browser"
+GIT=https://github.com/astrobleem/signaldeck.git
+BRANCH=main
+STABLE=no
+BUILD='make ELKS="$ELKS"'
+FILES="signaldeck:/bin/signaldeck
+sdmodland:/bin/sdmodland
+sdunvgz:/bin/sdunvgz
+sdpcspk:/bin/sdpcspk
+sdmodplay:/bin/sdmodplay
+elksvgm:/bin/elksvgm
+sbpcm:/bin/sbpcm
+opl2play:/bin/opl2play
+26kplay:/bin/26kplay
+tandyplay:/bin/tandyplay
+README.md:/lib/signaldeck/readme
+COPYING:/lib/signaldeck/copying
+ELKS-LICENSE:/lib/signaldeck/elks.lic"
