@@ -107,6 +107,24 @@ A package is refused, and the old one left as it was, if it has files that canno
 
 `eptrepo html` writes `<repo>/index.html`, the home page a browser gets at `/`: how to get started, the commands, and every package with its release and nightly versions. It is plain HTML that old browsers like ELKSWeb can show. The builder rewrites it after every build cycle; set `EPT_URL` to the address people should use for the repository (default `http://ept-repo.com`).
 
+### Adding a package
+
+Open a pull request that adds `recipes/<name>.pkg`, a few lines of shell:
+
+```
+DESC="Says hello"
+GIT=https://github.com/you/hello.git
+BUILD='ELKS="$ELKS" sh build.sh'
+FILES="build/hello:/bin/hello"
+```
+
+- `BUILD` runs in the checkout with the ELKS tree in `$ELKS` and `ia16-elf-gcc` on the path. It runs offline: list anything it has to download in `FETCH` (see below).
+- `FILES` maps what the build made to where it goes on ELKS. Keep file names 8.3, so they work on FAT.
+- Stable builds come from your newest version tag (`v1.2`, `1.2.3`), and nightlies from the head of your default branch, or `BRANCH`. Set `STABLE=no` to publish nightlies only.
+- The builder checks for new tags, commits and recipes every hour.
+
+Every field is described at the top of `server/build.sh`.
+
 ### The package builder
 
 `server/build.sh` (`ept-build` in the builder container, see `compose.yaml`) builds every recipe in `recipes/` from git and publishes it with `eptrepo`. The fields a recipe sets are listed at the top of the script.
