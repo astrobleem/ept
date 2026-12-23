@@ -34,6 +34,8 @@
  * All it relies on is the repository format, which every ept shares:
  *   <repo>/index         first line "#ept1", last line "#end", other "#" lines
  *                        ignored; one line per file: name version md5 size mode dest
+ *                        (the full ept reads "#d <name> <description>" after
+ *                        a package's files, for list and search)
  *   <repo>/pool/<name><dest>   each file
  *   <repo>/nightly/...   the same again for the nightly builds
  * and the installed list /etc/ept/inst: name version md5 dest channel (s or n)
@@ -73,7 +75,7 @@
 #define VMINOR      2
 #define CONFIG      ROOT "/etc/ept.cfg"
 #define INDEXNEW    DBNEW       /* the temporary files are never needed at once: */
-#define DESC        DBNEW       /* a new list, a new installed list, descriptions */
+                                /* a new list, a new installed list */
 #define SELF        "/bin/ept"
 #define MAXREPO     8
 #define URLSZ       160
@@ -223,9 +225,18 @@ static int md5_check(const char *sum)
 }
 
 /* ---- output, without stdio */
+#ifndef TINY
+static int col;                 /* ept list: the column out() has reached */
+#endif
+
 static void out(const char *s)
 {
-    write(STDOUT_FILENO, s, strlen(s));
+    int n = strlen(s);
+
+    write(STDOUT_FILENO, s, n);
+#ifndef TINY
+    col += n;
+#endif
 }
 
 static void say(const char *a, const char *b)
@@ -884,13 +895,14 @@ static void pad(const char *s, int w)
 }
 
 #ifndef TINY
-/* the description of pkg, into avail */
+/* a "#d <name> <description>" line after prev's files: its description, into
+   fver (free until listline() calls findrepo() for the next package) */
 static void descline(char *s)
 {
-    int n = strlen(pkg);
+    int n = strlen(prev);
 
-    if (!strncmp(s, pkg, n) && s[n] == ' ')
-        strcpy(avail, s + n + 1);
+    if (!strncmp(s, "#d ", 3) && !strncmp(s + 3, prev, n) && s[n + 3] == ' ')
+        strcpy(fver, s + n + 4);
 }
 
 /* does s have the search text in it, in any case? */
@@ -919,17 +931,15 @@ static void showpkg(void)
     if (!show)
         return;                         /* another repository provides it */
     if (text) {                         /* ept search: the name and description */
-        pkg = prev;
-        avail[0] = '\0';
-        eachline(DESC, descline);
-        if (hastext(prev) || hastext(avail)) {
+        if (hastext(prev) || hastext(fver)) {
             pad(prev, 15);
-            out(avail);
+            out(fver);
             out("\n");
             matches++;
         }
         return;
     }
+    col = 0;
 #endif
     pad(prev, 15);
     pad(avail, 13);
@@ -953,11 +963,21 @@ static void showpkg(void)
 #endif
         out("]");
     }
+#ifndef TINY
+    if (fver[0] && col < 77) {          /* the description, cut to fit 79 columns */
+        out("  ");
+        fver[79 - col] = '\0';           /* past its end does no harm */
+        out(fver);
+    }
+#endif
     out("\n");
 }
 
 static void listline(char *s)
 {
+#ifndef TINY
+    descline(s);
+#endif
     if (!pkgline(s))
         return;
     if (strcmp(f[0], prev)) {
@@ -968,6 +988,7 @@ static void listline(char *s)
 #ifndef TINY
         total = atoun(f[3], 10);
         show = findrepo(prev) == cur;   /* reads other lists: f[] is done with */
+        fver[0] = '\0';                 /* no description yet */
         return;
 #endif
     }
@@ -1015,19 +1036,11 @@ static int list(void)
         if (!(LIVE & 1 << cur))
             continue;
         setrepo(cur);
-        if (text) {                     /* its descriptions, if it has any */
-            strcpy(rpath, chan);
-            strcat(rpath, "/desc");
-            quiet = 1;
-            fetch(rpath, DESC, -1, NULL);
-            quiet = 0;
-        }
         prev[0] = '\0';
         eachline(idx, listline);
         showpkg();
     }
     if (text) {
-        unlink(DESC);
         if (matches)
             return 0;
         say("no package matches ", text);

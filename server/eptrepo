@@ -3,7 +3,6 @@
 #
 # Repository layout:
 #   <repo>/index                    generated package list
-#   <repo>/desc                     generated list of package descriptions
 #   <repo>/pool/<name>/VERSION      package version, one word
 #   <repo>/pool/<name>/DESC         (optional) one line description
 #   <repo>/pool/<name>/<dest>       each file, at its install path
@@ -22,7 +21,7 @@
 # A package with files that cannot be published (symlinks to something not
 # in the package, bad names) is refused and the old one is left as it was;
 # with -s those files are reported and skipped instead.
-# -d sets the one line description that "ept search" shows; without it the
+# -d sets the one line description that "ept list" and "ept search" show; without it the
 # package keeps the description it had.
 # html writes <repo>/index.html, a home page with instructions and the
 # packages of <repo> and <repo>/nightly. EPT_URL is the address it gives for
@@ -63,7 +62,6 @@ index()
 	out=$repo/.index.$$		# unique, so concurrent runs cannot clobber each other
 	echo "#ept1" > "$out"
 	echo "#min $MINEPT" >> "$out"
-	: > "$out.desc"
 	npkg=0
 	nfile=0
 	for dir in "$repo"/pool/*/; do
@@ -84,11 +82,12 @@ index()
 			echo "$name $version $sum $size $mode $dest" >> "$out"
 			nfile=`expr $nfile + 1`
 		done
-		[ -s "$dir/DESC" ] && echo "$name `head -1 "$dir/DESC"`" >> "$out.desc"
+		# its description, after its files, where ept list and search find it
+		[ -s "$dir/DESC" ] && echo "#d $name `head -1 "$dir/DESC"`" >> "$out"
 		npkg=`expr $npkg + 1`
 	done
 	echo "#end" >> "$out"
-	mv "$out.desc" "$repo/desc"
+	rm -f "$repo/desc"		# the descriptions were here before ept 2.2
 	mv "$out" "$repo/index"
 	echo "$repo/index: $npkg packages, $nfile files"
 }
@@ -247,10 +246,8 @@ html()
 		done > "$srcs"
 	fi
 	url=${EPT_URL:-http://ept-repo.com}
-	sdesc=/dev/null nindex=/dev/null ndesc=/dev/null
-	if [ -f "$repo/desc" ]; then sdesc=$repo/desc; fi
+	nindex=/dev/null
 	if [ -f "$repo/nightly/index" ]; then nindex=$repo/nightly/index; fi
-	if [ -f "$repo/nightly/desc" ]; then ndesc=$repo/nightly/desc; fi
 	hasept=`awk '$1 == "ept" && $6 == "/bin/ept" { print "yes"; exit }' "$repo/index"`
 	out=$repo/.index.html.$$
 	{
@@ -331,21 +328,21 @@ EOF
 	awk '
 	function esc(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); return s }
 	function kb(n) { return int((n + 1023) / 1024) "K" }
+	FILENAME == ARGV[3] { src[$1] = $2; next }
+	/^#d / {	# a description line, the release one first
+		name = $2
+		if (name in desc) next
+		sub(/^#d [^ ]+ */, "")
+		desc[name] = $0
+		next
+	}
 	/^#/ { next }
-	FILENAME == ARGV[5] { src[$1] = $2; next }
-	FILENAME == ARGV[1] || FILENAME == ARGV[3] {
+	{
 		if (NF != 6) next
 		c = FILENAME == ARGV[1] ? "s" : "n"
 		if (!($1 in seen)) { seen[$1] = 1; names[++n] = $1 }
 		ver[c, $1] = $2
 		size[c, $1] += $4
-		next
-	}
-	{	# a description line, the release one first
-		name = $1
-		if (name in desc) next
-		sub(/^[^ ]+ */, "")
-		desc[name] = $0
 	}
 	END {
 		for (i = 2; i <= n; i++)
@@ -373,7 +370,7 @@ EOF
 				printf "%-30s nightly %s, %s\n", "ept install -n " p, ver["n", p], kb(size["n", p])
 			print "</pre>"
 		}
-	}' "$repo/index" "$sdesc" "$nindex" "$ndesc" "$srcs"
+	}' "$repo/index" "$nindex" "$srcs"
 	cat <<EOF
 
 <h2>Other repositories</h2>
