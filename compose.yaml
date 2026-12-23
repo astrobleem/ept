@@ -16,18 +16,17 @@ services:
     networks:
       - ept-edge
     volumes:
-      - repo:/repo:ro       # not nginx's html folder: Docker would copy its welcome page into the volume
+      - repo:/repo:ro # not nginx's html folder: Docker would copy its welcome page into the volume
       - ./server/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-
   ept-builder:
     container_name: ept-builder
-    image: ept-builder      # the sandboxes run this image too
+    image: ept-builder # the sandboxes run this image too
     build:
       context: .
       dockerfile: server/Dockerfile
     restart: unless-stopped
     environment:
-      INTERVAL: 3600          # seconds between checks; a cycle with nothing new only fetches
+      INTERVAL: 3600 # seconds between checks; a cycle with nothing new only fetches
       RECIPES_GIT: https://github.com/sammothxc/ept.git
       RECIPES_SUBDIR: recipes
       WORK: ${EPT_WORK:-/srv/ept-work}
@@ -37,10 +36,8 @@ services:
       - ${EPT_WORK:-/srv/ept-work}:${EPT_WORK:-/srv/ept-work}
       - /var/run/docker.sock:/var/run/docker.sock
       - ./recipes:/recipes:ro
-
 networks:
   ept-edge:
     external: true
-
 volumes:
   repo: null
