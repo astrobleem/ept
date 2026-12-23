@@ -13,7 +13,7 @@
 #   FETCH   (optional) "<url> <sha256> <path> ..." triples: files the build
 #           needs from the internet. The builder downloads them (https only),
 #           checks the SHA-256 and puts them at <path> in the checkout.
-#   DESC    (optional) one line description, shown by "ept search"
+#   DESC    (optional) one line description, shown by "ept list" and "ept search"
 #   BRANCH  (optional) branch nightlies are built from, default: remote HEAD
 #   STABLE  (optional) set to "no" to publish nightlies only and ignore tags
 #   STABLE_TAG (optional) exact tag to build as stable instead of the newest

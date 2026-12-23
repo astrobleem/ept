@@ -17,7 +17,7 @@ ept remove <pkgs>             remove packages
 
 Every command but `remove` fetches the package list first, so it never works from a stale one. If a repository cannot be reached, `list` and `search` show the list saved from last time. Packages that were not in the saved list are announced with a `New package:` line each.
 
-`search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. The descriptions are fetched for `search` alone; a repository that has none just shows the names.
+`search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. `list` shows the description too, after the other columns and cut to fit 79 columns. Both read the descriptions from the package list, so they need no extra download; a repository that has none just shows the names.
 
 `install` shows how much it will download and how many files, next to the free space and free files (inodes) on the root filesystem, and asks `[Y/n]` once for all the packages named. Scripts answer by piping: `echo | ept install <pkg>`.
 
@@ -80,7 +80,6 @@ Every `REPO=` line in `/etc/ept.cfg` is a repository, up to 8 of them; if the fi
 
 ```
 <repo>/index                    package list for tagged releases
-<repo>/desc                     package descriptions, one "name text" line each
 <repo>/pool/<name>/VERSION      version, one word
 <repo>/pool/<name>/DESC         description, one line (optional)
 <repo>/pool/<name>/<dest>       each file at its install path, e.g. pool/lua/bin/lua
@@ -89,7 +88,7 @@ Every `REPO=` line in `/etc/ept.cfg` is a repository, up to 8 of them; if the fi
 
 A project without tags only gets nightlies.
 
-Each index line is `name version md5 size mode dest`; the file starts with `#ept1` and ends with `#end`. A `#min <version>` line names the oldest `ept` that can use the repository. When the first repository asks for a newer one, the full ept installs the `ept` package before anything else and stops; run the command again and the new ept carries it out. Only the major and minor numbers are compared. The version comes from `MINEPT` in `server/eptrepo`. `server/eptrepo` maintains it:
+Each index line is `name version md5 size mode dest`; the file starts with `#ept1` and ends with `#end`. A `#d <name> <description>` line after a package's files gives its description; epts before 2.2 and tiny ept ignore it. A `#min <version>` line names the oldest `ept` that can use the repository. When the first repository asks for a newer one, the full ept installs the `ept` package before anything else and stops; run the command again and the new ept carries it out. Only the major and minor numbers are compared. The version comes from `MINEPT` in `server/eptrepo`. `server/eptrepo` maintains it:
 
 ```
 eptrepo add [-s] [-d <text>] <repo> <name> <version> <file> <dest> [<file> <dest> ...]
