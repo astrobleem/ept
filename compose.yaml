@@ -27,7 +27,7 @@ services:
       dockerfile: server/Dockerfile
     restart: unless-stopped
     environment:
-      INTERVAL: 86400
+      INTERVAL: 3600          # seconds between checks; a cycle with nothing new only fetches
       RECIPES_GIT: https://github.com/sammothxc/ept.git
       RECIPES_SUBDIR: recipes
       WORK: ${EPT_WORK:-/srv/ept-work}
