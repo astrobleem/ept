@@ -910,6 +910,36 @@ static void descline(char *s)
         strcpy(fver, s + n + 4);
 }
 
+/* s from the current column, carried on to indented lines at 79 columns,
+   broken at a space where there is one */
+static void wrapout(char *s)
+{
+    char *e, c;
+
+    while (*s) {
+        if (col > 64) {                 /* too little room left: a new line */
+            out("\n");
+            col = 0;
+            pad("", 15);
+        }
+        if (strlen(s) <= 79 - col) {
+            out(s);
+            return;
+        }
+        for (e = s + 79 - col; e > s && *e != ' '; e--)
+            ;
+        if (e == s)
+            e = s + 79 - col;           /* one long word: cut it */
+        c = *e;
+        *e = '\0';
+        out(s);
+        *e = c;
+        for (s = e; *s == ' '; s++)
+            ;
+        col = 99;
+    }
+}
+
 /* does s have the search text in it, in any case? */
 static int hastext(const char *s)
 {
@@ -938,8 +968,9 @@ static void showpkg(void)
         return;                         /* another repository provides it */
     if (text) {                         /* ept search: the name and description */
         if (hastext(prev) || hastext(fver)) {
+            col = 0;
             pad(prev, 15);
-            out(fver);
+            wrapout(fver);
             out("\n");
             matches++;
         }
@@ -962,10 +993,9 @@ static void showpkg(void)
     out(num((total + 1023) / 1024));
     out("K");
 #ifndef TINY
-    if (fver[0] && col < 77) {          /* the description, cut to fit 79 columns */
+    if (fver[0]) {                      /* the description */
         out("  ");
-        fver[79 - col] = '\0';           /* past its end does no harm */
-        out(fver);
+        wrapout(fver);
     }
 #endif
     out("\n");

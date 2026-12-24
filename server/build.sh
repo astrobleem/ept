@@ -27,7 +27,7 @@
 # Tagged releases go to /repo, nightlies to /repo/nightly:
 #   stable version  = newest release tag (v1.2, 1.2.3, ...), without a leading v;
 #                     pre-release tags (v0.5dev2, v1.0-rc1, ...) are never stable
-#   nightly version = <commit date>-<short hash> of the branch head
+#   nightly version = short hash of the branch head (7 characters)
 #
 # Sandbox: code from the projects (BUILD, and the ELKS libc build) only runs in
 # a throwaway container of $IMAGE (see sandbox()): no network, no capabilities,
@@ -393,7 +393,7 @@ build_recipe()
 
 	# nightly: head of the branch
 	head=origin/${BRANCH:-HEAD}
-	version=$(git -C "$src" log -1 --abbrev=7 --date=format:%Y%m%d --format=%cd-%h "$head") || return 1
+	version=$(git -C "$src" log -1 --abbrev=7 --format=%h "$head") || return 1
 	if [ -n "$force" ] || [ "$(cat "$REPO/nightly/pool/$name/VERSION" 2>/dev/null)" != "$version" ]; then
 		build_one "$name" "$head" "$version" "$REPO/nightly"
 	fi
