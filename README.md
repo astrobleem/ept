@@ -127,6 +127,19 @@ FILES="build/hello:/bin/hello"
 
 Every field is described at the top of `server/build.sh`.
 
+#### Recipe checklist
+
+Before a recipe is merged, check that:
+
+- The project has a license- Its repository has a license file, so the ept repository may hand out its builds. The same goes for anything `FETCH` downloads.
+- No license files are installed- `FILES` leaves out `LICENSE`, `COPYING` and the like because many people run ELKS from floppies, and the licenses stay with the source.
+- Any usage of `REPLACES` is justified- It is only set where the package installs files of another package or of ELKS on purpose, such as `ept` and `tinyept`, or a newer build of an app ELKS ships. The builder refuses overlaps it isn't told about.
+- The build is safe- `BUILD` and the scripts it runs only build the project from its own source. Anything else it needs is in `FETCH`, pinned to an exact version with its SHA-256.
+- File names are 8.3- so they work on FAT.
+- `DESC` is at most 90 characters- 45 fit on a package's own line in `ept list`, but some packages greatly benefit from a more thorough explanation.
+- Stable builds work- Unless `STABLE=no`, the newest version tag (or `STABLE_TAG`) exists and builds with this recipe.
+- The size suits floppy users- or the pull request says how big the package is so floppy users can make an informed decision.
+
 ### The package builder
 
 `server/build.sh` (`ept-build` in the builder container, see `compose.yaml`) builds every recipe in `recipes/` from git and publishes it with `eptrepo`. The fields a recipe sets are listed at the top of the script.
