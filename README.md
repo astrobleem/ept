@@ -17,7 +17,7 @@ ept remove <pkgs>             remove packages
 
 Every command but `remove` fetches the package list first, so it never works from a stale one. If a repository cannot be reached, `list` and `search` show the list saved from last time. Packages that were not in the saved list are announced with a `New package:` line each.
 
-`search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. `list` shows the description too, after the other columns and cut to fit 79 columns. Both read the descriptions from the package list, so they need no extra download; a repository that has none just shows the names.
+`search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. `list` shows the version, `[1.0]` if it is installed or `[1.0]->1.1` if there is an update, and the description after the other columns, carried on to the next line when it does not fit in 79 columns. Both read the descriptions from the package list, so they need no extra download; a repository that has none just shows the names.
 
 `install` shows how much it will download and how many files, next to the free space and free files (inodes) on the root filesystem, and asks `[Y/n]` once for all the packages named. Scripts answer by piping: `echo | ept install <pkg>`.
 
@@ -26,7 +26,7 @@ A new version of a package only downloads the files that changed, and a package 
 `update` updates everything installed. It fetches the package lists (the nightly ones too, if anything nightly is installed), shows what would change, and asks once:
 ```
   fetch86        1.0 -> 1.1  10K
-  cowsay         20260101-0000000 -> 20261116-fd42a87  0K (nightly)
+  cowsay         0000000 -> fd42a87  0K (nightly)
 Install 10K, 1 files (396K, 11 files free)? [Y/n]
 ```
 
