@@ -162,6 +162,17 @@ BUILD="tar xzf deps/lib.tar.gz -C deps && make"
 
 The builder starts the sandboxes through the Docker socket, which makes it as powerful as root on the host: keep the machine for this. Sandboxes mount parts of the work directory by their host path, so `EPT_WORK` (default `/srv/ept-work`) is a host directory mounted at the same path in the builder.
 
+### Packages on a new ELKS image
+
+`tools/ept-host` installs packages into a directory on the build host, for making ELKS images with them already on:
+
+```
+tools/ept-host [-n] [-r <repo>] list
+tools/ept-host [-n] [-r <repo>] install <dir> <pkg> ...
+```
+
+`install` downloads the packages' files into `<dir>` at their install paths, checks each against the package list, and records them in `<dir>/etc/ept/inst` the way ept does, so ept on the finished system can update and remove them. Copy `<dir>` over the image's root filesystem, e.g. into `elkscmd/rootfs_template` in the ELKS tree. It needs `curl` or `wget`, and `md5sum` or `md5`.
+
 ### License
 
 MIT, see [LICENSE](LICENSE).

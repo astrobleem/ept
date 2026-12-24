@@ -1,0 +1,158 @@
+#!/bin/sh
+# ept-host - install ept packages into a directory on the build host, for
+# making ELKS images with packages already on them (runs on the host, not on ELKS)
+#
+# Usage:
+#   ept-host [-n] [-r <repo>] list
+#   ept-host [-n] [-r <repo>] install <dir> <pkg> ...
+#
+# list shows the packages the repository has. install downloads the files of
+# the packages into <dir> at their install paths (<dir>/bin/..., ...) with
+# their modes, checking each against the package list, and records them in
+# <dir>/etc/ept/inst as ept does on ELKS, so ept there can update and remove
+# them later. As with ept, a file the new version no longer has is deleted, and
+# a file belongs to the package that installed it last.
+# -n uses the nightly builds instead of the tagged releases.
+# -r is the repository, default http://ept-repo.com (or $EPT_REPO).
+# Copy <dir> over the image's root filesystem, e.g. into elkscmd/rootfs_template.
+#
+# Needs curl or wget, and md5sum or md5.
+
+set -e
+
+repo=${EPT_REPO:-http://ept-repo.com}
+chan=s sub=
+
+die()
+{
+	echo "ept-host: $*" >&2
+	exit 1
+}
+
+usage()
+{
+	sed -n '2,/^$/p' "$0" | sed '/^$/d; s/^# \{0,1\}//'
+	exit 1
+}
+
+# fetch <url> <file>
+fetch()
+{
+	if command -v curl > /dev/null; then
+		curl -fsSL -o "$2" "$1"
+	elif command -v wget > /dev/null; then
+		wget -q -O "$2" "$1"
+	else
+		die "needs curl or wget"
+	fi
+}
+
+md5of()
+{
+	if command -v md5sum > /dev/null; then
+		md5sum < "$1" | cut -d' ' -f1
+	elif command -v md5 > /dev/null; then
+		md5 -q "$1"
+	else
+		die "needs md5sum or md5"
+	fi
+}
+
+# the package list, checked complete, into $tmp/index
+getindex()
+{
+	fetch "$repo$sub/index" "$tmp/index" || die "cannot get $repo$sub/index"
+	[ "`head -1 "$tmp/index"`" = "#ept1" ] || die "$repo$sub/index: not an ept package list"
+	[ "`tail -1 "$tmp/index"`" = "#end" ] || die "$repo$sub/index: incomplete"
+}
+
+while :; do
+	case "$1" in
+	-n) chan=n sub=/nightly; shift;;
+	-r) [ $# -ge 2 ] || usage; repo=${2%/}; shift 2;;
+	*)  break;;
+	esac
+done
+[ $# -ge 1 ] || usage
+tmp=`mktemp -d "${TMPDIR:-/tmp}/ept-host.XXXXXX"`
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT PIPE TERM		# so that the EXIT trap still cleans up
+
+case "$1" in
+list)
+	[ $# -eq 1 ] || usage
+	getindex
+	# name, version, size in K (whole 1K blocks per file) and description
+	awk '
+	/^#d / {
+		n = $2
+		sub(/^#d [^ ]+ */, "")
+		d[n] = $0
+		next
+	}
+	/^#/ || NF != 6 { next }
+	!($1 in v) { names[++c] = $1; v[$1] = $2 }
+	{ k[$1] += int(($4 + 1023) / 1024) }
+	END {
+		for (i = 1; i <= c; i++) {
+			p = names[i]
+			printf "%-15s %-16s %5dK %s\n", p, v[p], k[p], d[p]
+		}
+	}' "$tmp/index"
+	;;
+install)
+	[ $# -ge 3 ] || usage
+	dir=${2%/}
+	shift 2
+	[ -d "$dir" ] || die "$dir: no such directory"
+	getindex
+	db=$dir/etc/ept/inst
+	mkdir -p "$dir/etc/ept"
+	[ -f "$db" ] || : > "$db"
+	for pkg; do
+		awk -v p="$pkg" '!/^#/ && NF == 6 && $1 == p' "$tmp/index" > "$tmp/files"
+		[ -s "$tmp/files" ] || die "no package named $pkg"
+		# every path absolute, with nothing that could leave <dir>
+		while read -r name version sum size mode dest; do
+			case "$dest" in
+			/*) ;;
+			*) die "$pkg: bad path $dest";;
+			esac
+			case "$dest" in
+			*[!A-Za-z0-9._/+-]*|*/../*|*/..|*/./*|*/.|*//*) die "$pkg: bad path $dest";;
+			esac
+		done < "$tmp/files"
+		version=`head -1 "$tmp/files" | cut -d' ' -f2`
+		echo "$pkg $version"
+		while read -r name version sum size mode dest; do
+			fetch "$repo$sub/pool/$pkg$dest" "$tmp/file" || die "cannot get $pkg$dest"
+			[ "`md5of "$tmp/file"`" = "$sum" ] || die "$pkg$dest: checksum does not match the package list"
+			mkdir -p "$dir`dirname "$dest"`"
+			chmod "$mode" "$tmp/file"
+			mv -f "$tmp/file" "$dir$dest"
+			echo "  $dest"
+		done < "$tmp/files"
+		# the installed list as ept keeps it: the package's old files that
+		# the new version does not have are deleted, a file another package
+		# listed now belongs to this one, and this package's files are added
+		awk -v p="$pkg" '
+		NR == FNR { new[$6] = 1; next }
+		NF != 5 { next }
+		$1 == p { if (!($4 in new)) print "gone", $4; next }
+		$4 in new { next }
+		{ print "keep", $0 }' "$tmp/files" "$db" > "$tmp/old"
+		sed -n 's/^gone //p' "$tmp/old" | while read -r dest; do
+			rm -f "$dir$dest"
+		done
+		{
+			sed -n 's/^keep //p' "$tmp/old"
+			awk -v c="$chan" '{ print $1, $2, $3, $6, c }' "$tmp/files"
+		} > "$tmp/inst"
+		chmod 644 "$tmp/inst"
+		mv -f "$tmp/inst" "$db"
+	done
+	;;
+*)
+	usage
+	;;
+esac
