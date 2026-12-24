@@ -22,12 +22,16 @@ RUN apt-get update \
 
 # Open Watcom v2, for packages that need the large memory model (MicroPython).
 # This is the project's rolling snapshot; the Windows/DOS/OS2-hosted tools are dropped.
+# It is replaced daily, so a download can fail while that happens: curl retries,
+# and the image build fails rather than end up without owcc (and be cached so).
 ENV WATCOM=/opt/watcom
 RUN mkdir -p $WATCOM \
- && curl -fsSL https://github.com/open-watcom/open-watcom-v2/releases/download/Current-build/ow-snapshot.tar.xz \
-    | tar -xJ -C $WATCOM \
+ && curl -fsSL --retry 5 --retry-delay 60 --retry-all-errors -o /tmp/ow.tar.xz \
+        https://github.com/open-watcom/open-watcom-v2/releases/download/Current-build/ow-snapshot.tar.xz \
+ && tar -xJf /tmp/ow.tar.xz -C $WATCOM \
+ && rm -f /tmp/ow.tar.xz \
  && rm -rf $WATCOM/binnt $WATCOM/binnt64 $WATCOM/binp $WATCOM/binw \
- && $WATCOM/binl64/owcc -v 2>&1 | head -1 || true
+ && test -x $WATCOM/binl64/owcc
 
 # Docker's command line client, which the builder starts the sandboxes with.
 # Ubuntu only packages it together with the daemon, so it comes from Docker's
