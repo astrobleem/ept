@@ -4,6 +4,8 @@
 #   ept-build loop          build everything, then repeat every $INTERVAL seconds
 #   ept-build once          build everything once
 #   ept-build once <name>   build one recipe, even if nothing changed
+#   ept-build rebuild-all   build every recipe, even if nothing changed, and
+#                           list the builds that failed (finds hidden breakage)
 #
 # Each /recipes/<name>.pkg is a shell fragment that sets:
 #   GIT     git URL of the project
@@ -393,7 +395,7 @@ build_recipe()
 	elif [ -n "$tag" ]; then
 		version=${tag#v}
 		if [ -n "$force" ] || [ "$(cat "$REPO/pool/$name/VERSION" 2>/dev/null)" != "$version" ]; then
-			build_one "$name" "$tag" "$version" "$REPO"
+			build_one "$name" "$tag" "$version" "$REPO" || FAILED+=("$name $version")
 		fi
 	else
 		log "$name: no release tags yet, only publishing nightlies"
@@ -403,7 +405,7 @@ build_recipe()
 	head=origin/${BRANCH:-HEAD}
 	version=$(git -C "$src" log -1 --abbrev=7 --format=%h "$head") || return 1
 	if [ -n "$force" ] || [ "$(cat "$REPO/nightly/pool/$name/VERSION" 2>/dev/null)" != "$version" ]; then
-		build_one "$name" "$head" "$version" "$REPO/nightly"
+		build_one "$name" "$head" "$version" "$REPO/nightly" || FAILED+=("$name $version (nightly)")
 	fi
 
 	# a description can change without a new build; build_all makes the lists after this
@@ -417,14 +419,23 @@ build_recipe()
 	done
 }
 
+# build_all [<name> | --all]: build what changed, the recipe named, or with
+# --all every recipe, each even if nothing changed
 build_all()
 {
-	local recipe
+	local recipe f
+	FAILED=()
 	mkdir -p "$WORK/git" "$WORK/log" "$REPO/pool" "$REPO/nightly/pool"
 	check_sandbox || return 1
 	update_elks || return 1
 	update_recipes || return 1
-	if [ -n "$1" ]; then
+	if [ "$1" = --all ]; then
+		log "rebuilding every recipe"
+		for recipe in "$RECIPES"/*.pkg; do	# a recipe that stops early (no clone, ...)
+			[ -f "$recipe" ] && { build_recipe "$recipe" force ||
+				FAILED+=("$(basename "$recipe" .pkg) (see the log above)"); }
+		done
+	elif [ -n "$1" ]; then
 		build_recipe "$RECIPES/$1.pkg" force
 	else
 		for recipe in "$RECIPES"/*.pkg; do
@@ -437,6 +448,14 @@ build_all()
 	# the home page; EPT_URL is the address it shows, the recipes give the
 	# project links and recipes/mirrors the other repositories
 	eptrepo html "$REPO" "$RECIPES" > /dev/null
+	if [ "$1" = --all ]; then
+		if [ ${#FAILED[@]} -eq 0 ]; then
+			log "rebuild finished: every build passed"
+		else
+			log "rebuild finished: ${#FAILED[@]} builds failed:"
+			for f in "${FAILED[@]}"; do log "  $f"; done
+		fi
+	fi
 }
 
 # Run one build cycle while holding $WORK/build.lock. The container's own
@@ -453,10 +472,12 @@ locked()
 
 case "$1" in
 once)	locked build_all "$2";;
+rebuild-all)
+	locked build_all --all;;
 loop)	while :; do
 		locked build_all
 		log "sleeping $INTERVAL seconds"
 		sleep "$INTERVAL"
 	done;;
-*)	sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
+*)	sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
 esac
