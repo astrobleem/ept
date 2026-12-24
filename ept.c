@@ -910,9 +910,9 @@ static void descline(char *s)
         strcpy(fver, s + n + 4);
 }
 
-/* s from the current column, carried on to indented lines at 79 columns,
-   broken at a space where there is one */
-static void wrapout(char *s)
+/* s from the current column, carried on to lines indented to column ind at
+   79 columns, broken at a space where there is one */
+static void wrapout(char *s, int ind)
 {
     char *e, c;
 
@@ -920,7 +920,7 @@ static void wrapout(char *s)
         if (col > 64) {                 /* too little room left: a new line */
             out("\n");
             col = 0;
-            pad("", 15);
+            pad("", ind);
         }
         if (strlen(s) <= 79 - col) {
             out(s);
@@ -958,7 +958,7 @@ static int hastext(const char *s)
 
 static void showpkg(void)
 {
-    char *v;
+    char *v, *s;
     int up;
 
     if (!prev[0])
@@ -970,7 +970,7 @@ static void showpkg(void)
         if (hastext(prev) || hastext(fver)) {
             col = 0;
             pad(prev, 15);
-            wrapout(fver);
+            wrapout(fver, 15);
             out("\n");
             matches++;
         }
@@ -988,14 +988,15 @@ static void showpkg(void)
         }
     } else
         v = avail;
-    pad(v, 13);
-    pad("", 5 - strlen(num((total + 1023) / 1024)));
-    out(num((total + 1023) / 1024));
+    s = num((total + 1023) / 1024);     /* version and size share 19 columns */
+    pad(v, 17 - strlen(s));
+    out(" ");
+    out(s);
     out("K");
 #ifndef TINY
-    if (fver[0]) {                      /* the description */
-        out("  ");
-        wrapout(fver);
+    if (fver[0]) {                      /* the description, from column 35 */
+        out(" ");
+        wrapout(fver, 35);
     }
 #endif
     out("\n");
@@ -1043,8 +1044,8 @@ static void goneline(char *s)
     if (findrepo(prev) >= 0)
         return;
     pad(prev, 15);
-    pad(buf, 13);
-    out("    -\n");
+    pad(buf, 17);
+    out(" -\n");
 }
 
 static int list(void)
