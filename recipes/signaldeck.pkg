@@ -1,4 +1,4 @@
-DESC="Browse tracker music online; play MOD and retro game VGM files"
+DESC="Play MOD/VGM/PCM; browse Modland. PC speaker, Tandy PSG, OPL2, 26K and Sound Blaster."
 GIT=https://github.com/astrobleem/signaldeck.git
 BRANCH=main
 STABLE=no
