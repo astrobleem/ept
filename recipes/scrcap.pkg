@@ -5,4 +5,4 @@ REPLACES="elks"
 GIT=https://github.com/l00nix/ELKS-scrcap.git
 BUILD='ELKS="$ELKS" sh build.sh'
 FILES="build/scrcap:/bin/scrcap
-USAGE.TXT:/lib/scrcap/usage.txt"
+man/scrcap.1:/lib/man1/scrcap.1"
