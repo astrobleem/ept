@@ -6,4 +6,4 @@ FILES="build/elxstat:/bin/elxstat
 build/elxbat:/bin/elxbat
 build/elxctl:/bin/elxctl
 build/elxdash:/bin/elxdash
-USAGE.TXT:/lib/elxtools/usage.txt"
+man/elxtools.1:/lib/man1/elxtools.1"
