@@ -1,7 +1,6 @@
 GIT=https://github.com/astrobleem/elks-w16.git
 BRANCH=master
 DESC="Run compatible Windows 3.0 apps on ELKS. Real mode; browser and Wonderland Pinball."
-STABLE=no
 FETCH="https://codeload.github.com/ghaerr/microwindows/tar.gz/ac1063aec73d341db04d5f08aa8eb601215a69bc 742d02b64d089e57548e237f9093a641df6e85108d527cf19f4d688806d7a27a build/ept-input/microwindows.tar.gz
 https://raw.githubusercontent.com/astrobleem/wonderland-pinball/1dee8af4f502eaf27f3186d70837b425f4905515/windows/PINBALL.EXE 0c7f2b328be91bc729870d1a5a312290dc87e56dacd1d37e26fa8aa22ad450f7 build/ept-input/pinball.exe"
 BUILD='sh packaging/ept/build-cga.sh build/ept-input/microwindows.tar.gz build/ept-input/pinball.exe'
