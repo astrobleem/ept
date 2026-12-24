@@ -22,8 +22,9 @@
 # A package with files that cannot be published (symlinks to something not
 # in the package, bad names) is refused and the old one is left as it was;
 # with -s those files are reported and skipped instead.
-# -d sets the one line description that "ept list" and "ept search" show; without it the
-# package keeps the description it had.
+# -d sets the one line description that "ept list" and "ept search" show (45
+# characters fit on one line of the list, 90 at most); without it the package
+# keeps the description it had.
 # A package is also refused if it would install a file that another package
 # (release or nightly) installs, or, with -e <elks> (an ELKS source tree), one
 # that ELKS itself installs. -r "<names>" lists the packages whose files it may

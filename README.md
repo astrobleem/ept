@@ -103,7 +103,7 @@ A package is refused, and the old one left as it was, if it has files that canno
 
 A package is also refused if it would install a file that another package installs, in either channel, or, with `-e <elks>` (an ELKS source tree; the builder passes its own), a file ELKS itself installs. ELKS's files come from its `elkscmd/Applications`, `elkscmd/ExtApplications` and root filesystem template, for every image size. `-r "<names>"` (`REPLACES="..."` in a recipe) names the packages whose files it may install over on purpose, and `elks` allows ELKS's own files: `ept` and `tinyept` both install `/bin/ept` and name each other and `elks`. The check is one way, so two packages that share files both need to name each other.
 
-`-d` (`DESC="..."` in a recipe) sets the description that `ept list` and `ept search` show. Longer ones wrap onto more lines; about 45 characters fit on the package's own line in `ept list`. Without `-d` a package keeps the description it had.
+`-d` (`DESC="..."` in a recipe) sets the description that `ept list` and `ept search` show. About 45 characters fit on the package's own line in `ept list`; longer ones wrap, and 90 characters (two lines) is the soft maximum. Without `-d` a package keeps the description it had.
 
 `eptrepo index` builds the list from whatever is in `pool/`, so a package can also be maintained by hand: copy the files to `pool/<name>/`, write `pool/<name>/VERSION` (and `DESC` if you like), and run `eptrepo index <repo>`.
 
