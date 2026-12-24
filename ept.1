@@ -1,0 +1,81 @@
+.TH EPT 1
+.SH NAME
+ept \- ELKS Package Tool
+.SH SYNOPSIS
+.nf
+\fBept list\fR [\fB\-n\fR]
+\fBept search\fR [\fB\-n\fR] [\fItext\fR]
+\fBept install\fR [\fB\-n\fR] [\fB\-r\fR] \fIpkg\fR ...
+\fBept update\fR
+\fBept remove\fR \fIpkg\fR ...
+.fi
+.SH DESCRIPTION
+\fIept\fR installs programs from plain HTTP package repositories, checks
+every file, and keeps them up to date. Every command but \fBremove\fR
+fetches the package list first; when a repository cannot be reached,
+the list saved from last time is used.
+.SH COMMANDS
+.TP 8
+.B list
+Show each package with its version, size and description. The version
+column reads \fB1.1\fR if the package is not installed, \fB[1.1]\fR if
+it is, and \fB[1.0]>1.1\fR if there is an update. \fB[d25d1ab] 1.1\fR
+means it was installed from the other channel. Sizes count each file as
+whole 1K blocks, as on disk.
+.TP
+.B search
+Show each package with its description, or only those with \fItext\fR in
+the name or description, in any case.
+.TP
+.B install
+Install or update the packages named. It shows the space and files
+needed next to what is free, and asks once. Only files that changed
+are downloaded. Scripts answer with: echo | ept install \fIpkg\fR
+.TP
+.B update
+Update everything installed, each package from the channel it was
+installed from. It shows what would change and asks once.
+.TP
+.B remove
+Remove the packages named and their files.
+.SH OPTIONS
+.TP 8
+.B \-n
+Use the nightly builds instead of the tagged releases. A package
+installed with \fB\-n\fR stays nightly for \fBupdate\fR until it is
+installed again without it.
+.TP
+.B \-r
+Download every file of the packages again, changed or not.
+.SH REPOSITORIES
+The repositories are the \fBREPO=\fR lines of \fI/etc/ept.cfg\fR, up to 8,
+e.g. REPO=http://ept-repo.com. Without that file, http://ept-repo.com is
+used. A package comes from the last line that has it, except ept itself:
+only the first repository can update ept. Every repository can replace
+any file on the system, so only add ones you trust.
+.SH FILES
+.TP 20
+.I /etc/ept.cfg
+the repositories
+.TP
+.I /etc/ept/inst
+what is installed: one line per file
+.TP
+.I /etc/ept/index
+the saved package lists (nindex for nightlies,
+.br
+index.1 and so on for more repositories)
+.SH EXAMPLES
+.nf
+ept list | more
+ept search music
+ept install fortune
+ept install -n w16
+ept update
+.fi
+.SH NOTES
+Tiny ept, for floppy systems, has no \fBsearch\fR, \fBupdate\fR or
+\fB\-r\fR, shows no descriptions and only uses http://ept-repo.com.
+\fBept install ept\fR replaces it with the full ept.
+.SH SEE ALSO
+https://github.com/sammothxc/ept

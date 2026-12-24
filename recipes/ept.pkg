@@ -4,4 +4,5 @@ DESC="ELKS Package Tool, this package manager"
 REPLACES="tinyept elks"
 GIT=https://github.com/sammothxc/ept.git
 BUILD="make"
-FILES="ept:/bin/ept"
+FILES="ept:/bin/ept
+ept.1:/lib/man1/ept.1"
