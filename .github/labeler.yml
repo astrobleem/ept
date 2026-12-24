@@ -1,0 +1,4 @@
+# Labels for pull requests, by the files they change (see workflows/labeler.yml).
+recipe:
+- changed-files:
+  - any-glob-to-any-file: 'recipes/**'
