@@ -833,7 +833,6 @@ static char prev[256], avail[256]; /* fields of a line fit */
 #endif
 static unsigned long total;
 #ifndef TINY
-static char ich;                /* the channel of the last instver() found */
 static int cur, show;           /* the repository listed; its package is shown */
 #endif
 
@@ -878,13 +877,19 @@ static char *instver(const char *name)
             if (e - p < sizeof(v)) {
                 memcpy(v, p, e - p);
                 v[e - p] = '\0';
-#ifndef TINY
-                ich = e[1];
-#endif
                 return v;
             }
         }
     return NULL;
+}
+
+/* "[v]", the installed version, into buf (free while listing) */
+static char *inbrackets(const char *v)
+{
+    strcpy(buf, "[");
+    strcat(buf, v);
+    strcat(buf, "]");
+    return buf;
 }
 
 static void pad(const char *s, int w)
@@ -924,6 +929,7 @@ static int hastext(const char *s)
 static void showpkg(void)
 {
     char *v;
+    int up;
 
     if (!prev[0])
         return;
@@ -942,27 +948,19 @@ static void showpkg(void)
     col = 0;
 #endif
     pad(prev, 15);
-    pad(avail, 13);
+    if ((v = instver(prev)) != NULL) {  /* "2.3", installed "[2.3]", */
+        up = strcmp(v, avail);          /* an update "[2.2]->2.3" */
+        v = inbrackets(v);
+        if (up) {
+            strcat(v, "->");
+            strcat(v, avail);
+        }
+    } else
+        v = avail;
+    pad(v, 13);
     pad("", 5 - strlen(num((total + 1023) / 1024)));
     out(num((total + 1023) / 1024));
     out("K");
-    if ((v = instver(prev)) != NULL) {
-        out("  [installed");
-#ifdef TINY
-        if (strcmp(v, avail)) {
-            out(" ");
-            out(v);
-        }
-#else
-        if (strcmp(v, avail) || (ich == 'n') != (*chan != 0)) {
-            out(" ");
-            out(v);                     /* another version, or channel */
-            if (ich == 'n')
-                out(" nightly");
-        }
-#endif
-        out("]");
-    }
 #ifndef TINY
     if (fver[0] && col < 77) {          /* the description, cut to fit 79 columns */
         out("  ");
@@ -1008,24 +1006,15 @@ static int list(void)
 /* an installed package that no package list has */
 static void goneline(char *s)
 {
-    char *v;
-    int c;
-
     if (split(s) != 5 || !strcmp(f[0], prev))
         return;
     strcpy(prev, f[0]);
-    v = f[1];                           /* findrepo() reuses f[] */
-    c = f[4][0];
+    inbrackets(f[1]);                   /* findrepo() reuses f[] */
     if (findrepo(prev) >= 0)
         return;
     pad(prev, 15);
-    pad("-", 13);
-    pad("", 5);
-    out("-  [installed ");
-    out(v);
-    if (c == 'n')
-        out(" nightly");
-    out("]\n");
+    pad(buf, 13);
+    out("    -\n");
 }
 
 static int list(void)
