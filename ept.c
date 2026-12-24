@@ -964,7 +964,7 @@ static int hastext(const char *s)
 static void showpkg(void)
 {
     char *v, *s;
-    int up;
+    int up, n;
 
     if (!prev[0])
         return;
@@ -984,20 +984,27 @@ static void showpkg(void)
     col = 0;
 #endif
     pad(prev, namew);
+    s = num((total + 1023) / 1024);     /* version and size share 19 columns */
     if ((v = instver(prev)) != NULL) {  /* "2.3", installed "[2.3]", */
-        up = strcmp(v, avail);          /* an update "[2.2]->2.3" */
+        up = strcmp(v, avail);          /* an update "[2.2]>2.3", */
+        if (up) {                       /* from the other channel "[d25d1ab] 2.1" */
+            n = 14 - strlen(s) - strlen(avail);
+            if (n < 1)
+                n = 1;
+            if (strlen(v) > n)
+                v[n] = '\0';            /* cut the installed version to fit */
+        }
         v = inbrackets(v);
-        if (up) {                       /* from the other channel: */
-#ifdef TINY                             /* "[d25d1ab] 2.1", no update */
-            strcat(v, "->");
+        if (up) {
+#ifdef TINY
+            strcat(v, ">");
 #else
-            strcat(v, ich == cname[1] ? "->" : " ");
+            strcat(v, ich == cname[1] ? ">" : " ");
 #endif
             strcat(v, avail);
         }
     } else
         v = avail;
-    s = num((total + 1023) / 1024);     /* version and size share 19 columns */
     pad(v, 17 - strlen(s));
     out(" ");
     out(s);
