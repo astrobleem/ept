@@ -1,7 +1,6 @@
-DESC="Browse tracker music online; play MOD and retro game VGM files"
+DESC="Browse Modland; play MOD/VGM/VGZ/WAV: PC speaker, Sound Blaster, OPL2, Tandy PSG, PC-98"
 GIT=https://github.com/astrobleem/signaldeck.git
 BRANCH=main
-STABLE=no
 BUILD='make ELKS="$ELKS" EPT_83=2'
 FILES="eptnames/sigdeck:/bin/sigdeck
 eptnames/modbrows:/bin/modbrows
