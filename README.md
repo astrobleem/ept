@@ -122,7 +122,8 @@ FILES="build/hello:/bin/hello"
 
 - `BUILD` runs in the checkout with the ELKS tree in `$ELKS` and `ia16-elf-gcc` on the path. It runs offline: list anything it has to download in `FETCH` (see below).
 - `FILES` maps what the build made to where it goes on ELKS. Keep file names 8.3, so they work on FAT. A file another package or ELKS already installs is refused unless `REPLACES` names that package (or `elks`).
-- Have your program print a short usage message (`-h`, or when it is run wrong): that works on every system. A program with many commands, options or a configuration file can also ship a man page as `/lib/man1/<name>.1`, which ELKS's `man` shows on 1440k and larger systems. Write it with the plain `-man` macros (`.TH`, `.SH`, `.B`, `.I`, `.TP`; no `tbl` or `-mdoc`) and leave it uncompressed: the compressed name, `<name>.1.Z`, is not 8.3, and ELKS cannot create it on FAT.
+- Think small. Install as few files as you can and give commands names users would guess. Use what ELKS already has rather than adding helpers. Many people run ELKS from floppies, where every file costs blocks and inodes.
+- Have your program print a short usage message (`-h`, or when it is run wrong) that works on every system. A package that needs more can ship one man page named after the package as `/lib/man1/<package>.1`, covering all its commands so `man <package>` is all a user has to know. ELKS's `man` shows it on 1440k and larger systems. Use a short form of the name when the package name isn't 8.3 (`picomem` for `picomem-elks`), and mention it in `DESC`, e.g. `(man picomem)`. Only a program complex enough to need its own page gets one. Write it with the plain `-man` macros (`.TH`, `.SH`, `.B`, `.I`, `.TP`; no `tbl` or `-mdoc`) and leave it uncompressed: the compressed name, `<package>.1.Z`, is not 8.3, and ELKS cannot create it on FAT.
 - Stable builds come from your newest version tag (`v1.2`, `1.2.3`), and nightlies from the head of your default branch, or `BRANCH`. Set `STABLE=no` to publish nightlies only.
 - The builder checks for new tags, commits and recipes every hour.
 
@@ -137,6 +138,8 @@ Before a recipe is merged, check that:
 - Any usage of `REPLACES` is justified- It is only set where the package installs files of another package or of ELKS on purpose, such as `ept` and `tinyept`, or a newer build of an app ELKS ships. The builder refuses overlaps it isn't told about.
 - The build is safe- `BUILD` and the scripts it runs only build the project from its own source. Anything else it needs is in `FETCH`, pinned to an exact version with its SHA-256.
 - File names are 8.3- so they work on FAT.
+- It installs as few files as it needs- The program and what it can't run without, no READMEs or release notes.
+- Documentation is a usage message or one man page- named after the package, at `/lib/man1/<package>.1`, instead of text files or a page per command.
 - `DESC` is at most 90 characters- 45 fit on a package's own line in `ept list`, but some packages greatly benefit from a more thorough explanation.
 - Stable builds work- Unless `STABLE=no`, the newest version tag (or `STABLE_TAG`) exists and builds with this recipe.
 - The size suits floppy users- or the pull request says how big the package is so floppy users can make an informed decision.

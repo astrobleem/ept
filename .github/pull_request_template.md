@@ -9,6 +9,8 @@
 - [ ] `REPLACES` is only set where the package installs another package's or ELKS's files on purpose
 - [ ] `BUILD` only builds the project's own source; anything else is in `FETCH`, pinned with its SHA-256
 - [ ] Installed file names are 8.3
+- [ ] Installs as few files as it needs (no READMEs or release notes)
+- [ ] Documentation is a usage message or one man page named after the package (`/lib/man1/<package>.1`)
 - [ ] `DESC` is at most 90 characters
 - [ ] Stable builds: the version tag exists and builds with this recipe (or `STABLE=no`)
 - [ ] Installed size: ___K
