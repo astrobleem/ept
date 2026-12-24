@@ -19,7 +19,7 @@ Every command but `remove` fetches the package list first, so it never works fro
 
 `search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. `list` shows the version: `[1.0]` if it is installed, `[1.0]>1.1` if there is an update, or `[d25d1ab] 1.1` if it was installed from the other channel (the installed version is cut short when it does not fit). Then comes the description, carried on to the next line when it does not fit in 79 columns. Both read the descriptions from the package list, so they need no extra download; a repository that has none just shows the names.
 
-`install` shows how much it will download and how many files, next to the free space and free files (inodes) on the root filesystem, and asks `[Y/n]` once for all the packages named. Scripts answer by piping: `echo | ept install <pkg>`.
+`install` shows how much space and how many files it needs, next to the free space and free files (inodes) on the root filesystem, and asks `[Y/n]` once for all the packages named. Scripts answer by piping: `echo | ept install <pkg>`. Sizes, here and in `list` and `update`, count each file as a whole number of 1K blocks, as it takes on disk.
 
 A new version of a package only downloads the files that changed, and a package with nothing to download is reported as up to date without asking. `ept` goes by its record of what it installed, so a file that was damaged or replaced afterwards is not noticed; `install -r` fetches every file of the package again.
 

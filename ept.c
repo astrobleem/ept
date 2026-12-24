@@ -268,6 +268,12 @@ static unsigned long atoun(const char *s, int base)
     return n;
 }
 
+/* a file size field in K, rounded up to whole 1K blocks as on disk */
+static unsigned kb(const char *s)
+{
+    return (atoun(s, 10) + 1023) >> 10;
+}
+
 /* ---- reading lists line by line */
 #ifdef TINY
 static void feed(const char *p, int n)
@@ -831,7 +837,7 @@ static char inst[512];          /* installed packages: " name version" each */
 #ifdef TINY
 static char prev[256], avail[256]; /* fields of a line fit */
 #endif
-static unsigned long total;
+static unsigned total;          /* K, each file a whole number of 1K blocks */
 #ifndef TINY
 static char ich;                /* the channel of the last instver() found */
 static int cur, show;           /* the repository listed; its package is shown */
@@ -963,9 +969,9 @@ static int hastext(const char *s)
 
 /* the version and size columns, which share 19: nv, installed "[nv]", or
    "[v]" sep nv with v cut to fit (full ept); "[2.2]>2.3" is an update */
-static void verout(char *v, char *nv, char *sep, unsigned long bytes)
+static void verout(char *v, char *nv, char *sep, unsigned k)
 {
-    char *s = num((bytes + 1023) / 1024);
+    char *s = num(k);
 #ifndef TINY
     int n;
 #endif
@@ -975,9 +981,7 @@ static void verout(char *v, char *nv, char *sep, unsigned long bytes)
     else if (strcmp(v, nv)) {
 #ifndef TINY
         n = 14 - strlen(s) - strlen(nv);
-        if (n < 1)
-            n = 1;
-        if (strlen(v) > n)
+        if (n > 0 && strlen(v) > n)
             v[n] = '\0';                /* cut the installed version to fit */
 #endif
         strcat(inbrackets(v), sep);
@@ -1047,13 +1051,13 @@ static void listline(char *s)
         strcpy(avail, f[1]);
         total = 0;
 #ifndef TINY
-        total = atoun(f[3], 10);
+        total = kb(f[3]);
         show = findrepo(prev) == cur;   /* reads other lists: f[] is done with */
         fver[0] = '\0';                 /* no description yet */
         return;
 #endif
     }
-    total += atoun(f[3], 10);
+    total += kb(f[3]);
 }
 
 #ifdef TINY
@@ -1311,7 +1315,7 @@ static void sizeline(char *s)
             && (fresh || !unchanged())  /* only what will be fetched */
 #endif
             ) {
-        total += atoun(f[3], 10);
+        total += kb(f[3]);
         nfiles++;
     }
 }
@@ -1323,7 +1327,7 @@ static int ask(void)
     struct statfs sf;
 
     out("Install ");
-    out(num((total + 1023) / 1024));
+    out(num(total));
     out("K, ");
     out(num(nfiles));
     out(" files");
@@ -1454,7 +1458,7 @@ int main(int argc, char **argv)
 {
     int i, rc = 0;
 #ifndef TINY
-    unsigned long t;
+    unsigned t;
 #endif
 
 #ifdef TINY
