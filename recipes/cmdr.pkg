@@ -1,5 +1,7 @@
 # EPT recipe; add to the repository builder's recipes directory.
 DESC="Two-panel ANSI file manager"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
 GIT=https://github.com/l00nix/ELKS-cmdr.git
 BUILD='ELKS="$ELKS" sh build.sh'
 FILES="build/cmdr:/bin/cmdr

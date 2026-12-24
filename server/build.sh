@@ -20,6 +20,10 @@
 #           release tag, for projects whose tags are not plain versions
 #   SKIP    (optional) set to "yes" to leave out files of a FILES directory that
 #           cannot be published (e.g. dangling symlinks) instead of failing
+#   REPLACES (optional) packages whose files this one may install over, e.g.
+#           "tinyept"; "elks" allows ELKS's own files. Without it, a package
+#           that would install a file another package or ELKS installs is not
+#           published.
 #
 # Recipes are read from /recipes, or, when RECIPES_GIT is set, from that git
 # repository (subdirectory RECIPES_SUBDIR), which is pulled before every cycle.
@@ -343,7 +347,8 @@ build_one()
 		args+=("$out/$n" "${pair#*:}")
 	done
 	mkdir -p "$repo"
-	eptrepo add ${SKIP:+-s} ${DESC:+-d "$DESC"} "$repo" "$name" "$version" "${args[@]}" || return 1
+	eptrepo add ${SKIP:+-s} ${DESC:+-d "$DESC"} ${REPLACES:+-r "$REPLACES"} -e "$tc/elks" \
+		"$repo" "$name" "$version" "${args[@]}" || return 1
 	log "$name $version published to $repo"
 	wipe "$tree"
 	wipe "$out"
@@ -357,7 +362,7 @@ build_recipe()
 	case "$name" in
 	""|*[!A-Za-z0-9._+-]*|.*) log "ERROR: $recipe: bad package name"; return 1;;
 	esac
-	GIT= BUILD= FILES= FETCH= BRANCH= STABLE= STABLE_TAG= SKIP= DESC=
+	GIT= BUILD= FILES= FETCH= BRANCH= STABLE= STABLE_TAG= SKIP= DESC= REPLACES=
 	. "$recipe"
 	[ "$SKIP" = yes ] || SKIP=
 	if [ -z "$GIT" ] || [ -z "$BUILD" ] || [ -z "$FILES" ]; then

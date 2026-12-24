@@ -1,5 +1,7 @@
 # elksweb: direct graphics browser and WebNX Nano-X client
 DESC="Graphical web browser and Nano-X client"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
 GIT=https://github.com/l00nix/ELKSWeb.git
 BRANCH=main
 # Promote stable deliberately after release validation.

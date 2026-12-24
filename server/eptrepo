@@ -10,7 +10,8 @@
 # Nightly builds use a second repository of the same layout in <repo>/nightly.
 #
 # Usage:
-#   eptrepo add [-s] [-d <text>] <repo> <name> <version> <file> <dest> ...
+#   eptrepo add [-s] [-d <text>] [-r <names>] [-e <elks>] <repo> <name> <version>
+#               <file> <dest> ...
 #   eptrepo index <repo>
 #   eptrepo html <repo> [<recipes>]
 #
@@ -23,6 +24,10 @@
 # with -s those files are reported and skipped instead.
 # -d sets the one line description that "ept list" and "ept search" show; without it the
 # package keeps the description it had.
+# A package is also refused if it would install a file that another package
+# (release or nightly) installs, or, with -e <elks> (an ELKS source tree), one
+# that ELKS itself installs. -r "<names>" lists the packages whose files it may
+# replace on purpose; the name "elks" stands for ELKS's own files.
 # html writes <repo>/index.html, a home page with instructions and the
 # packages of <repo> and <repo>/nightly. EPT_URL is the address it gives for
 # the repository, default http://ept-repo.com. From a <recipes> directory
@@ -38,7 +43,7 @@ MINEPT=2.1
 
 usage()
 {
-	sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,/^$/p' "$0" | sed '/^$/d; s/^# \{0,1\}//'
 	exit 1
 }
 
@@ -168,13 +173,62 @@ dropbad()
 	done < "$stage.list"
 }
 
+# elksfiles <elks tree>: the files ELKS installs, one path each, from its
+# application tables (every image size; the rules of elkscmd/Make.install)
+# and its root filesystem template. A directory it installs whole (the C86
+# headers) is one path, so only a file at that very path is noticed.
+elksfiles()
+{
+	for f in "$1/elkscmd/Applications" "$1/elkscmd/ExtApplications"; do
+		[ -f "$f" ] || continue
+		sed 's/#.*//' "$f" | awk 'NF {
+			n = split($1, p, "/")
+			if ($2 ~ /^:::/)		# a link in /bin
+				print "/bin/" substr($2, 4)
+			else if ($2 ~ /^::/) {		# installed as this path
+				d = "/" substr($2, 3)
+				print d ~ /\/$/ ? d p[n] : d
+			} else
+				print "/bin/" p[n]
+		}'
+	done
+	echo /linux				# the kernel and a file the image build writes
+	echo /etc/issue
+	[ -d "$1/elkscmd/rootfs_template" ] || return 0
+	(cd "$1/elkscmd/rootfs_template" && find . -type f ! -name .keep) | sed 's/^\.//'
+}
+
+# conflicts: the staged package's files that another package, or ELKS (with
+# -e), also installs and -r does not allow; "<path> <owner>" each
+conflicts()
+{
+	root=$repo
+	[ "`basename "$repo"`" = nightly ] && [ -d "$repo/../pool" ] && root=$repo/..
+	{
+		for dir in "$root"/pool/*/ "$root"/nightly/pool/*/; do
+			[ -d "$dir" ] || continue
+			owner=`basename "$dir"`
+			[ "$owner" = "$name" ] && continue
+			case " $replaces " in *" $owner "*) continue;; esac
+			(cd "$dir" && find . -type f ! -path ./VERSION ! -path ./DESC) |
+				sed "s/^\.//; s/\$/ $owner/"
+		done
+		case " $replaces " in *" elks "*) ;; *)
+			[ -z "$elks" ] || elksfiles "$elks" | sed 's/$/ ELKS/';;
+		esac
+	} | awk 'NR == FNR { new[$0] = 1; next } ($1 in new) { print }' "$stage.files" - | sort -u
+}
+
 add()
 {
-	skip= desc=
+	skip= desc= replaces= elks=
 	while :; do
 		case "$1" in
 		-s) skip=1; shift;;
 		-d) [ $# -ge 2 ] || usage; desc=$2; shift 2;;
+		-r) [ $# -ge 2 ] || usage; replaces=$2; shift 2;;
+		-e) [ $# -ge 2 ] || usage; elks=$2; shift 2
+		    [ -d "$elks/elkscmd" ] || die "$elks: not an ELKS source tree";;
 		*)  break;;
 		esac
 	done
@@ -185,11 +239,12 @@ add()
 	shift 3
 	checkword "$name"
 	checkword "$version"
+	[ "$name" != elks ] || die "the name elks is reserved for ELKS's own files"
 	# The package is put together in a staging directory and only replaces
 	# the published one when it is complete.
 	mkdir -p "$repo/pool"
 	stage=`cd "$repo" && pwd -P`/.add.$$
-	trap 'rm -rf "$stage" "$stage.list" "$stage.bad"' EXIT
+	trap 'rm -rf "$stage" "$stage.list" "$stage.bad" "$stage.files" "$stage.clash"' EXIT
 	rm -rf "$stage"
 	mkdir "$stage"
 	while [ $# -ge 2 ]; do
@@ -213,6 +268,15 @@ add()
 		echo "eptrepo: $name: $n files skipped" >&2
 	fi
 	[ "`find "$stage" -type f | head -1`" ] || die "$name: no files to publish"
+	(cd "$stage" && find . -type f) | sed 's/^\.//' > "$stage.files"
+	conflicts > "$stage.clash"
+	if [ -s "$stage.clash" ]; then
+		while read -r path owner; do
+			echo "eptrepo: $name: $path is also installed by $owner" >&2
+		done < "$stage.clash"
+		owners=`awk '{ print $2 == "ELKS" ? "elks" : $2 }' "$stage.clash" | sort -u | tr '\n' ' '`
+		die "$name not changed: it would replace files of other packages (to allow it on purpose: -r \"${owners% }\", REPLACES= in a recipe)"
+	fi
 	# written last, so a copied tree cannot replace it
 	echo "$version" > "$stage/VERSION"
 	if [ "$desc" ]; then

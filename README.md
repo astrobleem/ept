@@ -92,7 +92,7 @@ A project without tags only gets nightlies.
 Each index line is `name version md5 size mode dest`; the file starts with `#ept1` and ends with `#end`. A `#d <name> <description>` line after a package's files gives its description; epts before 2.2 and tiny ept ignore it. A `#min <version>` line names the oldest `ept` that can use the repository. When the first repository asks for a newer one, the full ept installs the `ept` package before anything else and stops; run the command again and the new ept carries it out. Only the major and minor numbers are compared. The version comes from `MINEPT` in `server/eptrepo`. `server/eptrepo` maintains it:
 
 ```
-eptrepo add [-s] [-d <text>] <repo> <name> <version> <file> <dest> [<file> <dest> ...]
+eptrepo add [-s] [-d <text>] [-r <names>] [-e <elks>] <repo> <name> <version> <file> <dest> [<file> <dest> ...]
 eptrepo index <repo>
 eptrepo html <repo>
 ```
@@ -100,6 +100,8 @@ eptrepo html <repo>
 If `<file>` is a directory, everything in it is added below `<dest>`, so a whole tree is one pair, e.g. `eptrepo add repo c86 1.0 target /`. Recipes take the same form in `FILES`, e.g. `include:/usr/include`. A symlink is published as a copy of what it points to. The target is looked up inside the package, as it will be on ELKS: a link to `/lib/x` gets the package's `/lib/x`, never a file of the build host.
 
 A package is refused, and the old one left as it was, if it has files that cannot be published: symlinks to something that is not in the package, or names with characters other than letters, digits and `. _ + -`. With `-s` (`SKIP=yes` in a recipe) those files are reported and skipped instead.
+
+A package is also refused if it would install a file that another package installs, in either channel, or, with `-e <elks>` (an ELKS source tree; the builder passes its own), a file ELKS itself installs. ELKS's files come from its `elkscmd/Applications`, `elkscmd/ExtApplications` and root filesystem template, for every image size. `-r "<names>"` (`REPLACES="..."` in a recipe) names the packages whose files it may install over on purpose, and `elks` allows ELKS's own files: `ept` and `tinyept` both install `/bin/ept` and name each other and `elks`. The check is one way, so two packages that share files both need to name each other.
 
 `-d` (`DESC="..."` in a recipe) sets the description that `ept list` and `ept search` show. Longer ones wrap onto more lines; about 45 characters fit on the package's own line in `ept list`. Without `-d` a package keeps the description it had.
 
@@ -119,7 +121,7 @@ FILES="build/hello:/bin/hello"
 ```
 
 - `BUILD` runs in the checkout with the ELKS tree in `$ELKS` and `ia16-elf-gcc` on the path. It runs offline: list anything it has to download in `FETCH` (see below).
-- `FILES` maps what the build made to where it goes on ELKS. Keep file names 8.3, so they work on FAT.
+- `FILES` maps what the build made to where it goes on ELKS. Keep file names 8.3, so they work on FAT. A file another package or ELKS already installs is refused unless `REPLACES` names that package (or `elks`).
 - Stable builds come from your newest version tag (`v1.2`, `1.2.3`), and nightlies from the head of your default branch, or `BRANCH`. Set `STABLE=no` to publish nightlies only.
 - The builder checks for new tags, commits and recipes every hour.
 
