@@ -17,7 +17,7 @@ ept remove <pkgs>             remove packages
 
 Every command but `remove` fetches the package list first, so it never works from a stale one. If a repository cannot be reached, `list` and `search` show the list saved from last time. Packages that were not in the saved list are announced with a `New package:` line each.
 
-`search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. `list` shows the version, `[1.0]` if it is installed or `[1.0]->1.1` if there is an update, and the description after the other columns, carried on to the next line when it does not fit in 79 columns. Both read the descriptions from the package list, so they need no extra download; a repository that has none just shows the names.
+`search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. `list` shows the version: `[1.0]` if it is installed, `[1.0]>1.1` if there is an update, or `[d25d1ab] 1.1` if it was installed from the other channel (the installed version is cut short when it does not fit). Then comes the description, carried on to the next line when it does not fit in 79 columns. Both read the descriptions from the package list, so they need no extra download; a repository that has none just shows the names.
 
 `install` shows how much it will download and how many files, next to the free space and free files (inodes) on the root filesystem, and asks `[Y/n]` once for all the packages named. Scripts answer by piping: `echo | ept install <pkg>`.
 
@@ -51,7 +51,8 @@ It works like the full ept, except:
 - It only uses `http://ept-repo.com`; `/etc/ept.cfg` is not read.
 - There is no `search`, and no `New package:` notices.
 - It does not check `#min` (see [Repository format](#repository-format)), so it never updates itself.
-- There is no `update`. To update everything, run `ept list` and `ept install` the packages that show `[installed <older version>]`.
+- There is no `update`. To update everything, run `ept list` and `ept install` the packages that show `[<installed version>]><newer version>`.
+- `list` shows no descriptions, always uses `>` between versions (it does not record channels), and never cuts the installed version short.
 - There is no `-r`, because `install` downloads every file of the package every time, including files that did not change.
 - A dropped download starts over instead of resuming, and is tried again right away instead of after 5 seconds, up to 3 tries in all.
 
@@ -100,7 +101,7 @@ If `<file>` is a directory, everything in it is added below `<dest>`, so a whole
 
 A package is refused, and the old one left as it was, if it has files that cannot be published: symlinks to something that is not in the package, or names with characters other than letters, digits and `. _ + -`. With `-s` (`SKIP=yes` in a recipe) those files are reported and skipped instead.
 
-`-d` (`DESC="..."` in a recipe) sets the description that `ept search` shows; keep it under 65 characters so it fits on a line. Without `-d` a package keeps the description it had.
+`-d` (`DESC="..."` in a recipe) sets the description that `ept list` and `ept search` show. Longer ones wrap onto more lines; about 45 characters fit on the package's own line in `ept list`. Without `-d` a package keeps the description it had.
 
 `eptrepo index` builds the list from whatever is in `pool/`, so a package can also be maintained by hand: copy the files to `pool/<name>/`, write `pool/<name>/VERSION` (and `DESC` if you like), and run `eptrepo index <repo>`.
 
