@@ -9,5 +9,4 @@ FILES="build/pmconfig:/bin/pmconfig
 build/pmdump:/bin/pmdump
 build/pmstat:/bin/pmstat
 build/pmmem:/bin/pmmem
-COPYING:/lib/picomem/license
 README.md:/lib/picomem/readme"

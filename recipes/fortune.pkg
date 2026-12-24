@@ -11,5 +11,4 @@ packages/fortune/src/fortune:/bin/bofh
 packages/fortune/lib/fortune/fortunes:/usr/lib/fortune/fortunes
 packages/fortune/lib/fortune/fortunes.idx:/usr/lib/fortune/fortunes.idx
 packages/fortune/lib/fortune/bofh:/usr/lib/fortune/bofh
-packages/fortune/lib/fortune/bofh.idx:/usr/lib/fortune/bofh.idx
-packages/fortune/licenses/fortune-mod.txt:/usr/lib/fortune/license"
+packages/fortune/lib/fortune/bofh.idx:/usr/lib/fortune/bofh.idx"

@@ -4,6 +4,4 @@ GIT=https://github.com/l00nix/teletext.git
 BUILD='TOPDIR="$ELKS" sh build.sh'
 FILES="build/teletext:/bin/teletext
 README.txt:/lib/teletext/readme.txt
-SERVICES.txt:/lib/teletext/services.txt
-COPYING:/lib/teletext/copying
-NOTICES.txt:/lib/teletext/notices.txt"
+SERVICES.txt:/lib/teletext/services.txt"
