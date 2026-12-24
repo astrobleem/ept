@@ -964,7 +964,10 @@ static int hastext(const char *s)
 static void showpkg(void)
 {
     char *v, *s;
-    int up, n;
+    int up;
+#ifndef TINY
+    int n;
+#endif
 
     if (!prev[0])
         return;
@@ -987,13 +990,15 @@ static void showpkg(void)
     s = num((total + 1023) / 1024);     /* version and size share 19 columns */
     if ((v = instver(prev)) != NULL) {  /* "2.3", installed "[2.3]", */
         up = strcmp(v, avail);          /* an update "[2.2]>2.3", */
-        if (up) {                       /* from the other channel "[d25d1ab] 2.1" */
+#ifndef TINY                            /* from the other channel "[d25d1ab] 2.1" */
+        if (up) {
             n = 14 - strlen(s) - strlen(avail);
             if (n < 1)
                 n = 1;
             if (strlen(v) > n)
                 v[n] = '\0';            /* cut the installed version to fit */
         }
+#endif
         v = inbrackets(v);
         if (up) {
 #ifdef TINY
