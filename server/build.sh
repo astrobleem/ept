@@ -87,7 +87,7 @@ sandbox()
 		--tmpfs "/tmp:rw,exec,nosuid,nodev,size=$BUILD_TMP" \
 		--memory "$BUILD_MEMORY" --memory-swap "$BUILD_MEMORY" \
 		--cpus "$BUILD_CPUS" --pids-limit 1024 \
-		-e HOME=/tmp -e ELKS="$ELKS" -e TOPDIR="$ELKS" -e CROSSDIR="$ELKS/cross" \
+		-e HOME=/tmp -e ELKS="$ELKS" -e TOPDIR="$ELKS" -e CROSSDIR="$ELKS/cross" -e WATCOM="$WATCOM" \
 		-e PATH="$ELKS/elks/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
 		"$@" "$IMAGE" bash -c "$cmd" < /dev/null >> "$logf" 2>&1
 	rc=$?
@@ -131,7 +131,9 @@ update_elks()
 		log "warning: cannot reach $ELKS_GIT, using ELKS ${cur:0:7}"
 		return 0
 	fi
-	[ "$head" = "$cur" ] && [ -d "$WORK/toolchain/$cur/ia16-elf" ] && return 0
+	# up to date, unless Open Watcom is installed and its libc is missing
+	[ "$head" = "$cur" ] && [ -d "$WORK/toolchain/$cur/ia16-elf" ] &&
+		{ [ ! -x "$WATCOM/binl64/owcc" ] || [ -f "$WORK/toolchain/$cur/elks/libc/libcl.lib" ]; } && return 0
 	new=$WORK/toolchain/new
 	wipe "$new" || return 1
 	mkdir -p "$new"
