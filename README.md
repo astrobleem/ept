@@ -43,7 +43,7 @@ ept remove <pkgs>        remove packages
 
 Tiny ept is the full ept cut down to fit a floppy. It is under 7,168 bytes, so it takes 7 blocks on a MINIX floppy.
 
-- `ept install tinyept` replaces the full ept with tiny ept. Run the same command once more with tiny ept to tidy the installed list: it then records `/bin/ept` as tinyept's instead of ept's.
+- `ept install tinyept` replaces the full ept with tiny ept. Run the same command once more with tiny ept to tidy the installed list: it then records `/bin/ept` as tinyept's instead of ept's. After that, `ept remove ept` removes what is left of the full ept, its man page. Not before: until the second run, `/bin/ept` is still listed as ept's, and removing ept would delete it.
 - `ept install ept` brings the full ept back.
 
 It works like the full ept, except:
@@ -122,6 +122,7 @@ FILES="build/hello:/bin/hello"
 
 - `BUILD` runs in the checkout with the ELKS tree in `$ELKS` and `ia16-elf-gcc` on the path. It runs offline: list anything it has to download in `FETCH` (see below).
 - `FILES` maps what the build made to where it goes on ELKS. Keep file names 8.3, so they work on FAT. A file another package or ELKS already installs is refused unless `REPLACES` names that package (or `elks`).
+- Have your program print a short usage message (`-h`, or when it is run wrong): that works on every system. A program with many commands, options or a configuration file can also ship a man page as `/lib/man1/<name>.1`, which ELKS's `man` shows on 1440k and larger systems. Write it with the plain `-man` macros (`.TH`, `.SH`, `.B`, `.I`, `.TP`; no `tbl` or `-mdoc`) and leave it uncompressed: the compressed name, `<name>.1.Z`, is not 8.3, and ELKS cannot create it on FAT.
 - Stable builds come from your newest version tag (`v1.2`, `1.2.3`), and nightlies from the head of your default branch, or `BRANCH`. Set `STABLE=no` to publish nightlies only.
 - The builder checks for new tags, commits and recipes every hour.
 
