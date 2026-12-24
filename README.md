@@ -25,9 +25,9 @@ A new version of a package only downloads the files that changed, and a package 
 
 `update` updates everything installed. It fetches the package lists (the nightly ones too, if anything nightly is installed), shows what would change, and asks once:
 ```
-  fetch86        1.0 -> 1.1  10K
-  cowsay         0000000 -> fd42a87  0K (nightly)
-Install 10K, 1 files (396K, 11 files free)? [Y/n]
+fetch86 [1.0]>1.1       10K
+cowsay  [000000]>fd42a87 1K
+Install 11K, 2 files (396K, 11 files free)? [Y/n]
 ```
 
 `-n` uses the nightly builds instead of the tagged releases. A package installed with `-n` stays on the nightly channel for `update` until it is installed again without `-n`.

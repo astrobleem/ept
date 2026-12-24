@@ -961,13 +961,38 @@ static int hastext(const char *s)
 }
 #endif
 
-static void showpkg(void)
+/* the version and size columns, which share 19: nv, installed "[nv]", or
+   "[v]" sep nv with v cut to fit (full ept); "[2.2]>2.3" is an update */
+static void verout(char *v, char *nv, char *sep, unsigned long bytes)
 {
-    char *v, *s;
-    int up;
+    char *s = num((bytes + 1023) / 1024);
 #ifndef TINY
     int n;
 #endif
+
+    if (!v)
+        v = nv;
+    else if (strcmp(v, nv)) {
+#ifndef TINY
+        n = 14 - strlen(s) - strlen(nv);
+        if (n < 1)
+            n = 1;
+        if (strlen(v) > n)
+            v[n] = '\0';                /* cut the installed version to fit */
+#endif
+        strcat(inbrackets(v), sep);
+        v = strcat(buf, nv);
+    } else
+        v = inbrackets(v);
+    pad(v, 17 - strlen(s));
+    out(" ");
+    out(s);
+    out("K");
+}
+
+static void showpkg(void)
+{
+    char *v;
 
     if (!prev[0])
         return;
@@ -987,34 +1012,11 @@ static void showpkg(void)
     col = 0;
 #endif
     pad(prev, namew);
-    s = num((total + 1023) / 1024);     /* version and size share 19 columns */
-    if ((v = instver(prev)) != NULL) {  /* "2.3", installed "[2.3]", */
-        up = strcmp(v, avail);          /* an update "[2.2]>2.3", */
-#ifndef TINY                            /* from the other channel "[d25d1ab] 2.1" */
-        if (up) {
-            n = 14 - strlen(s) - strlen(avail);
-            if (n < 1)
-                n = 1;
-            if (strlen(v) > n)
-                v[n] = '\0';            /* cut the installed version to fit */
-        }
-#endif
-        v = inbrackets(v);
-        if (up) {
+    v = instver(prev);
 #ifdef TINY
-            strcat(v, ">");
-#else
-            strcat(v, ich == cname[1] ? ">" : " ");
-#endif
-            strcat(v, avail);
-        }
-    } else
-        v = avail;
-    pad(v, 17 - strlen(s));
-    out(" ");
-    out(s);
-    out("K");
-#ifndef TINY
+    verout(v, avail, ">", total);
+#else                                   /* from the other channel "[d25d1ab] 2.1" */
+    verout(v, avail, ich == cname[1] ? ">" : " ", total);
     if (fver[0]) {                      /* the description, after the size */
         out(" ");
         wrapout(fver, namew + 20);
@@ -1515,6 +1517,9 @@ int main(int argc, char **argv)
         ups[1] = argv[1];
         argv = ups;
         argc = i + 2;
+        for (i = 2; i < argc; i++)      /* the name column, as for ept list */
+            if (strlen(argv[i]) >= namew)
+                namew = strlen(argv[i]) + 1;
     } else
 #endif
     if (update() != 0)
@@ -1535,15 +1540,10 @@ int main(int argc, char **argv)
 #endif
         eachline(idx, sizeline);
 #ifndef TINY
-        if (argv == ups) {              /* "  name  old -> new  NK" */
-            out("  ");
-            pad(pkg, 15);
-            out(pkg + strlen(pkg) + 1);
-            out(" -> ");
-            out(fver);
-            out("  ");
-            out(num((total - t + 1023) / 1024));
-            out(*chan ? "K (nightly)\n" : "K\n");
+        if (argv == ups) {              /* "name [old]>new NK", as ept list */
+            pad(pkg, namew);
+            verout(pkg + strlen(pkg) + 1, fver, ">", total - t);
+            out("\n");
         }
 #endif
     }
