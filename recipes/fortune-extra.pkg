@@ -3,7 +3,7 @@
 # Upstream calls the file "computers", which is 9 characters: FAT stores it as
 # "computer" and fortune then cannot find it. So it is installed as "computer"
 # and read with "fortune computer", which works on FAT and MINIX alike.
-DESC="1066 computer fortunes, read with 'fortune computer' (250K)"
+DESC="Extra computer fortunes"
 GIT=https://github.com/astrobleem/elkslodge.git
 STABLE=no
 BUILD=true

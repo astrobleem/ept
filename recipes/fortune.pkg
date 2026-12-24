@@ -2,7 +2,7 @@
 # Nightly only: the repository has no releases of the packages themselves.
 # bofh is the same program as fortune; it picks the excuses from its name.
 # The 245K of computer fortunes are a package of their own, fortune-extra.
-DESC="Random fortunes and BOFH excuses: fortune, bofh"
+DESC="Random fortunes and excuses"
 GIT=https://github.com/astrobleem/elkslodge.git
 STABLE=no
 BUILD="make -C packages/fortune/src ELKS_ROOT=$ELKS TOOLCHAIN=/usr"

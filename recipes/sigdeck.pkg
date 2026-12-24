@@ -1,4 +1,5 @@
-DESC="Browse Modland; play MOD/VGM/VGZ/WAV: PC speaker, Sound Blaster, OPL2, Tandy PSG, PC-98"
+DESC="Browse and play music"
+REPLACES="signaldeck"
 GIT=https://github.com/astrobleem/signaldeck.git
 BRANCH=main
 BUILD='make ELKS="$ELKS" EPT_83=2'
