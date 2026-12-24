@@ -833,8 +833,10 @@ static char prev[256], avail[256]; /* fields of a line fit */
 #endif
 static unsigned long total;
 #ifndef TINY
+static char ich;                /* the channel of the last instver() found */
 static int cur, show;           /* the repository listed; its package is shown */
 #endif
+static int namew;               /* the name column: the longest name and a space */
 
 static char *instver(const char *name);
 
@@ -877,6 +879,9 @@ static char *instver(const char *name)
             if (e - p < sizeof(v)) {
                 memcpy(v, p, e - p);
                 v[e - p] = '\0';
+#ifndef TINY
+                ich = e[1];
+#endif
                 return v;
             }
         }
@@ -969,8 +974,8 @@ static void showpkg(void)
     if (text) {                         /* ept search: the name and description */
         if (hastext(prev) || hastext(fver)) {
             col = 0;
-            pad(prev, 15);
-            wrapout(fver, 15);
+            pad(prev, namew);
+            wrapout(fver, namew);
             out("\n");
             matches++;
         }
@@ -978,12 +983,16 @@ static void showpkg(void)
     }
     col = 0;
 #endif
-    pad(prev, 15);
+    pad(prev, namew);
     if ((v = instver(prev)) != NULL) {  /* "2.3", installed "[2.3]", */
         up = strcmp(v, avail);          /* an update "[2.2]->2.3" */
         v = inbrackets(v);
-        if (up) {
+        if (up) {                       /* from the other channel: */
+#ifdef TINY                             /* "[d25d1ab] 2.1", no update */
             strcat(v, "->");
+#else
+            strcat(v, ich == cname[1] ? "->" : " ");
+#endif
             strcat(v, avail);
         }
     } else
@@ -994,12 +1003,21 @@ static void showpkg(void)
     out(s);
     out("K");
 #ifndef TINY
-    if (fver[0]) {                      /* the description, from column 35 */
+    if (fver[0]) {                      /* the description, after the size */
         out(" ");
-        wrapout(fver, 35);
+        wrapout(fver, namew + 20);
     }
 #endif
     out("\n");
+}
+
+/* the name column fits this package's name */
+static void widthline(char *s)
+{
+    int n;
+
+    if (pkgline(s) && (n = strlen(f[0]) + 1) > namew)
+        namew = n;
 }
 
 static void listline(char *s)
@@ -1029,6 +1047,7 @@ static int list(void)
 {
     inst[0] = ' ';
     eachline(DB, instline);
+    eachline(idx, widthline);
     eachline(idx, listline);
     showpkg();
     return 0;
@@ -1043,23 +1062,26 @@ static void goneline(char *s)
     inbrackets(f[1]);                   /* findrepo() reuses f[] */
     if (findrepo(prev) >= 0)
         return;
-    pad(prev, 15);
+    pad(prev, namew);
     pad(buf, 17);
     out(" -\n");
 }
 
 static int list(void)
 {
+    int n;
+
     inst[0] = ' ';
     eachline(DB, instline);
-    for (cur = 0; cur < nrepo; cur++) {
-        if (!(LIVE & 1 << cur))
-            continue;
-        setrepo(cur);
-        prev[0] = '\0';
-        eachline(idx, listline);
-        showpkg();
-    }
+    for (n = 0; n < 2; n++)             /* the widths first, then the lists */
+        for (cur = 0; cur < nrepo; cur++) {
+            if (!(LIVE & 1 << cur))
+                continue;
+            setrepo(cur);
+            prev[0] = '\0';
+            eachline(idx, n ? listline : widthline);
+            showpkg();
+        }
     if (text) {
         if (matches)
             return 0;
