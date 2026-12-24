@@ -5,7 +5,7 @@ REPLACES="elks"
 GIT=https://github.com/l00nix/ELKSWeb.git
 BRANCH=main
 # Promote stable deliberately after release validation.
-STABLE_TAG=v0.7.1
+STABLE_TAG=v0.7.2
 # Pin the exact client subset tested with this release; no Nano-X server is built.
 # Builds have no network: the builder downloads FETCH files and checks them.
 FETCH="https://github.com/l00nix/ELKSWeb/releases/download/v0.6/Microwindows-client-source.tar.gz
