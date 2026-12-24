@@ -11,4 +11,5 @@ eptnames/playvgm:/bin/playvgm
 eptnames/playpcm:/bin/playpcm
 eptnames/playopl2:/bin/playopl2
 eptnames/play26k:/bin/play26k
-eptnames/playtand:/bin/playtand"
+eptnames/playtand:/bin/playtand
+man/sigdeck.1:/lib/man1/sigdeck.1"

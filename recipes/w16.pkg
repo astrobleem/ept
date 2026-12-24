@@ -11,4 +11,6 @@ build/ept-cga/files/lib/w16/nano-x:/lib/w16/nano-x
 build/ept-cga/files/lib/w16/nx-vga:/lib/w16/nx-vga
 build/ept-cga/files/lib/w16/nx-tandy:/lib/w16/nx-tandy
 build/ept-cga/files/lib/w16/w16run:/lib/w16/w16run
-build/ept-cga/files/lib/w16/pinball.exe:/lib/w16/pinball.exe"
+build/ept-cga/files/lib/w16/pinball.exe:/lib/w16/pinball.exe
+man/w16.1:/lib/man1/w16.1
+man/pinball.1:/lib/man1/pinball.1"
