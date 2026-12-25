@@ -225,18 +225,9 @@ static int md5_check(const char *sum)
 }
 
 /* ---- output, without stdio */
-#ifndef TINY
-static int col;                 /* ept list: the column out() has reached */
-#endif
-
 static void out(const char *s)
 {
-    int n = strlen(s);
-
-    write(STDOUT_FILENO, s, n);
-#ifndef TINY
-    col += n;
-#endif
+    write(STDOUT_FILENO, s, strlen(s));
 }
 
 static void say(const char *a, const char *b)
@@ -842,7 +833,7 @@ static unsigned total;          /* K, each file a whole number of 1K blocks */
 static char ich;                /* the channel of the last instver() found */
 static int cur, show;           /* the repository listed; its package is shown */
 #endif
-static int namew;               /* the name column: the longest name and a space */
+#define NAMEW 9                 /* the name column: 8.3 names, and a space */
 
 static char *instver(const char *name);
 
@@ -903,11 +894,14 @@ static char *inbrackets(const char *v)
     return buf;
 }
 
+/* s padded to w columns, with at least one space after it */
 static void pad(const char *s, int w)
 {
     out(s);
-    for (w -= strlen(s); w > 0; w--)
+    w -= strlen(s);
+    do
         out(" ");
+    while (--w > 0);
 }
 
 #ifndef TINY
@@ -919,36 +913,6 @@ static void descline(char *s)
 
     if (!strncmp(s, "#d ", 3) && !strncmp(s + 3, prev, n) && s[n + 3] == ' ')
         strcpy(fver, s + n + 4);
-}
-
-/* s from the current column, carried on to lines indented to column ind at
-   79 columns, broken at a space where there is one */
-static void wrapout(char *s, int ind)
-{
-    char *e, c;
-
-    while (*s) {
-        if (col > 64) {                 /* too little room left: a new line */
-            out("\n");
-            col = 0;
-            pad("", ind);
-        }
-        if (strlen(s) <= 79 - col) {
-            out(s);
-            return;
-        }
-        for (e = s + 79 - col; e > s && *e != ' '; e--)
-            ;
-        if (e == s)
-            e = s + 79 - col;           /* one long word: cut it */
-        c = *e;
-        *e = '\0';
-        out(s);
-        *e = c;
-        for (s = e; *s == ' '; s++)
-            ;
-        col = 99;
-    }
 }
 
 /* does s have the search text in it, in any case? */
@@ -988,8 +952,7 @@ static void verout(char *v, char *nv, char *sep, unsigned k)
         v = strcat(buf, nv);
     } else
         v = inbrackets(v);
-    pad(v, 17 - strlen(s));
-    out(" ");
+    pad(v, 18 - strlen(s));
     out(s);
     out("K");
 }
@@ -1005,37 +968,26 @@ static void showpkg(void)
         return;                         /* another repository provides it */
     if (text) {                         /* ept search: the name and description */
         if (hastext(prev) || hastext(fver)) {
-            col = 0;
-            pad(prev, namew);
-            wrapout(fver, namew);
+            pad(prev, NAMEW);
+            out(fver);
             out("\n");
             matches++;
         }
         return;
     }
-    col = 0;
 #endif
-    pad(prev, namew);
+    pad(prev, NAMEW);
     v = instver(prev);
 #ifdef TINY
     verout(v, avail, ">", total);
 #else                                   /* from the other channel "[d25d1ab] 2.1" */
     verout(v, avail, ich == cname[1] ? ">" : " ", total);
-    if (fver[0]) {                      /* the description, after the size */
-        out(" ");
-        wrapout(fver, namew + 20);
+    if (fver[0]) {                      /* the description, after the size; */
+        out(" ");                       /* the server cuts it to fit the line */
+        out(fver);
     }
 #endif
     out("\n");
-}
-
-/* the name column fits this package's name */
-static void widthline(char *s)
-{
-    int n;
-
-    if (pkgline(s) && (n = strlen(f[0]) + 1) > namew)
-        namew = n;
 }
 
 static void listline(char *s)
@@ -1065,7 +1017,6 @@ static int list(void)
 {
     inst[0] = ' ';
     eachline(DB, instline);
-    eachline(idx, widthline);
     eachline(idx, listline);
     showpkg();
     return 0;
@@ -1080,26 +1031,23 @@ static void goneline(char *s)
     inbrackets(f[1]);                   /* findrepo() reuses f[] */
     if (findrepo(prev) >= 0)
         return;
-    pad(prev, namew);
-    pad(buf, 17);
-    out(" -\n");
+    pad(prev, NAMEW);
+    pad(buf, 18);
+    out("-\n");
 }
 
 static int list(void)
 {
-    int n;
-
     inst[0] = ' ';
     eachline(DB, instline);
-    for (n = 0; n < 2; n++)             /* the widths first, then the lists */
-        for (cur = 0; cur < nrepo; cur++) {
-            if (!(LIVE & 1 << cur))
-                continue;
-            setrepo(cur);
-            prev[0] = '\0';
-            eachline(idx, n ? listline : widthline);
-            showpkg();
-        }
+    for (cur = 0; cur < nrepo; cur++) {
+        if (!(LIVE & 1 << cur))
+            continue;
+        setrepo(cur);
+        prev[0] = '\0';
+        eachline(idx, listline);
+        showpkg();
+    }
     if (text) {
         if (matches)
             return 0;
@@ -1521,9 +1469,6 @@ int main(int argc, char **argv)
         ups[1] = argv[1];
         argv = ups;
         argc = i + 2;
-        for (i = 2; i < argc; i++)      /* the name column, as for ept list */
-            if (strlen(argv[i]) >= namew)
-                namew = strlen(argv[i]) + 1;
     } else
 #endif
     if (update() != 0)
@@ -1545,7 +1490,7 @@ int main(int argc, char **argv)
         eachline(idx, sizeline);
 #ifndef TINY
         if (argv == ups) {              /* "name [old]>new NK", as ept list */
-            pad(pkg, namew);
+            pad(pkg, NAMEW);
             verout(pkg + strlen(pkg) + 1, fver, ">", total - t);
             out("\n");
         }
