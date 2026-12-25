@@ -12,15 +12,16 @@ ept \- ELKS Package Tool
 .SH DESCRIPTION
 \fIept\fR installs programs from plain HTTP package repositories, checks
 every file, and keeps them up to date. Every command but \fBremove\fR
-fetches the package list first; when a repository cannot be reached,
-the list saved from last time is used.
+fetches the package lists first; when a repository cannot be reached,
+\fBlist\fR and \fBsearch\fR use its list saved from last time.
 .SH COMMANDS
 .TP 8
 .B list
 Show each package with its version, size and description. The version
 column reads \fB1.1\fR if the package is not installed, \fB[1.1]\fR if
 it is, and \fB[1.0]>1.1\fR if there is an update. \fB[d25d1ab] 1.1\fR
-means it was installed from the other channel. Sizes count each file as
+means it was installed from the other channel, and \fB[1.0]\fR with \fB\-\fR
+for a size that no repository has it any more. Sizes count each file as
 whole 1K blocks, as on disk.
 .TP
 .B search
@@ -77,14 +78,16 @@ index.1 and so on for more repositories)
 .SH EXAMPLES
 .nf
 ept list | more
-ept search music
-ept install fortune
+ept search ssh
+ept install fetch
 ept install -n w16
 ept update
 .fi
 .SH NOTES
 Tiny ept, for floppy systems, has no \fBsearch\fR, \fBupdate\fR or
-\fB\-r\fR, and only uses http://ept-repo.com.
+\fB\-r\fR, and only uses http://ept-repo.com. It downloads every file
+of a package each time, starts a dropped download over, and never
+updates itself.
 \fBept install ept\fR replaces it with the full ept.
 .SH SEE ALSO
 https://github.com/sammothxc/ept

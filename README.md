@@ -43,7 +43,7 @@ ept remove <pkgs>        remove packages
 
 Tiny ept is the full ept cut down to fit a floppy. It is under 8,192 bytes, so it takes 8 blocks on a MINIX floppy.
 
-- `ept install tinyept` replaces the full ept with tiny ept. Run the same command once more with tiny ept to tidy the installed list: it then records `/bin/ept` as tinyept's instead of ept's. After that, `ept remove ept` removes what is left of the full ept, its man page. Not before: until the second run, `/bin/ept` is still listed as ept's, and removing ept would delete it.
+- `ept install tinyept` replaces the full ept with tiny ept. Both install `/bin/ept` and the man page `/lib/man1/ept.1`, so the files simply move from one package to the other: afterwards `ept` is no longer installed, and there is nothing to remove.
 - `ept install ept` brings the full ept back.
 
 It works like the full ept, except:
