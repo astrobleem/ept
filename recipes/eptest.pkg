@@ -1,5 +1,5 @@
 # eptest: a harmless package for checking that ept works
-DESC="Test package: installs /root/eptest.txt and nothing else, safe to install and remove"
+DESC="Test package: installs /root/eptest.txt only"
 GIT=https://github.com/sammothxc/ept.git
 BUILD="true"
 FILES="eptest/eptest.txt:/root/eptest.txt"

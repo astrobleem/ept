@@ -1,5 +1,5 @@
 # tinyept: the small ept for floppy systems, installed in place of the full one
-DESC="Tiny ept for floppy systems; replaces /bin/ept, ept install ept brings the full one back"
+DESC="Tiny ept for floppy systems; replaces full ept"
 # installs /bin/ept over the full ept, or over the tiny ept ELKS ships
 REPLACES="ept elks"
 GIT=https://github.com/sammothxc/ept.git
