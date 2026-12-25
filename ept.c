@@ -974,11 +974,11 @@ static void listline(char *s)
         showpkg();
         strcpy(prev, f[0]);
         strcpy(avail, f[1]);
-        fver[0] = '\0';                 /* no description yet */
         total = kb(f[3]);
 #ifndef TINY
         show = findrepo(prev) == cur;   /* reads other lists: f[] is done with */
 #endif
+        fver[0] = '\0';                 /* no description yet (after findrepo(), which uses fver) */
         return;
     }
     total += kb(f[3]);
