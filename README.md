@@ -17,7 +17,7 @@ ept remove <pkgs>             remove packages
 
 Every command but `remove` fetches the package list first, so it never works from a stale one. If a repository cannot be reached, `list` and `search` show the list saved from last time. Packages that were not in the saved list are announced with a `New package:` line each.
 
-`search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. `list` shows the version: `[1.0]` if it is installed, `[1.0]>1.1` if there is an update, or `[d25d1ab] 1.1` if it was installed from the other channel (the installed version is cut short when it does not fit). Then comes the description, carried on to the next line when it does not fit in 79 columns. Both read the descriptions from the package list, so they need no extra download; a repository that has none just shows the names.
+`search` shows each package with its one line description, or only those with `<text>` in the name or description, in any case. `list` shows the version: `[1.0]` if it is installed, `[1.0]>1.1` if there is an update, or `[d25d1ab] 1.1` if it was installed from the other channel (the installed version is cut short when it does not fit). Then comes the description, on the same line. Both read the descriptions from the package list, so they need no extra download; a repository that has none just shows the names.
 
 `install` shows how much space and how many files it needs, next to the free space and free files (inodes) on the root filesystem, and asks `[Y/n]` once for all the packages named. Scripts answer by piping: `echo | ept install <pkg>`. Sizes, here and in `list` and `update`, count each file as a whole number of 1K blocks, as it takes on disk.
 
@@ -103,7 +103,7 @@ A package is refused, and the old one left as it was, if it has files that canno
 
 A package is also refused if it would install a file that another package installs, in either channel, or, with `-e <elks>` (an ELKS source tree; the builder passes its own), a file ELKS itself installs. ELKS's files come from its `elkscmd/Applications`, `elkscmd/ExtApplications` and root filesystem template, for every image size. `-r "<names>"` (`REPLACES="..."` in a recipe) names the packages whose files it may install over on purpose, and `elks` allows ELKS's own files: `ept` and `tinyept` both install `/bin/ept` and name each other and `elks`. The check is one way, so two packages that share files both need to name each other.
 
-`-d` (`DESC="..."` in a recipe) sets the description that `ept list` and `ept search` show. About 45 characters fit on the package's own line in `ept list`; longer ones wrap, and 90 characters (two lines) is the soft maximum. Without `-d` a package keeps the description it had.
+`-d` (`DESC="..."` in a recipe) sets the description that `ept list` and `ept search` show. It is at most 50 characters, so it fits on the package's line in `ept list`; the index cuts a longer one there. Without `-d` a package keeps the description it had.
 
 `eptrepo index` builds the list from whatever is in `pool/`, so a package can also be maintained by hand: copy the files to `pool/<name>/`, write `pool/<name>/VERSION` (and `DESC` if you like), and run `eptrepo index <repo>`.
 
@@ -140,7 +140,8 @@ Before a recipe is merged, check that:
 - File names are 8.3- so they work on FAT.
 - It installs as few files as it needs- The program and what it can't run without, no READMEs or release notes.
 - Documentation is a usage message or one man page- named after the package, at `/lib/man1/<package>.1`, instead of text files or a page per command.
-- `DESC` is at most 90 characters- 45 fit on a package's own line in `ept list`, but some packages greatly benefit from a more thorough explanation.
+- The package name is 8.3- at most 8 characters, lowercase letters, digits and `-`, since its man page and `/lib` directory share the name and `ept list` has 8 columns for it. The repository refuses longer names. Put the provenance in `DESC` instead (`python`, "MicroPython interpreter").
+- `DESC` is at most 50 characters- one line in `ept list`; the index cuts anything longer. Say what the package is; the details go in its man page.
 - Stable builds work- Unless `STABLE=no`, the newest version tag (or `STABLE_TAG`) exists and builds with this recipe. A program that works well enough for users has a release tag; nightly-only is for projects without a single reliable build yet.
 - The size suits floppy users- or the pull request says how big the package is so floppy users can make an informed decision.
 

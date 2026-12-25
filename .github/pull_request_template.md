@@ -11,6 +11,7 @@
 - [ ] Installed file names are 8.3
 - [ ] Installs as few files as it needs (no READMEs or release notes)
 - [ ] Documentation is a usage message or one man page named after the package (`/lib/man1/<package>.1`)
-- [ ] `DESC` is at most 90 characters
+- [ ] The package name is 8.3 (at most 8 characters, lowercase)
+- [ ] `DESC` is at most 50 characters
 - [ ] Stable builds: the version tag exists and builds with this recipe (or `STABLE=no`)
 - [ ] Installed size: ___K
