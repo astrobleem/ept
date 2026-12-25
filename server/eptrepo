@@ -12,6 +12,7 @@
 # Usage:
 #   eptrepo add [-s] [-d <text>] [-r <names>] [-e <elks>] <repo> <name> <version>
 #               <file> <dest> ...
+#   eptrepo remove <repo> <name> ...
 #   eptrepo index <repo>
 #   eptrepo html <repo> [<recipes>]
 #
@@ -29,6 +30,9 @@
 # (release or nightly) installs, or, with -e <elks> (an ELKS source tree), one
 # that ELKS itself installs. -r "<names>" lists the packages whose files it may
 # replace on purpose; the name "elks" stands for ELKS's own files.
+# remove takes packages out of <repo> and, if it has one, <repo>/nightly, and
+# makes their indexes again. ept then shows them as gone; installed copies
+# keep working until "ept remove".
 # html writes <repo>/index.html, a home page with instructions and the
 # packages of <repo> and <repo>/nightly. EPT_URL is the address it gives for
 # the repository, default http://ept-repo.com. From a <recipes> directory
@@ -97,6 +101,27 @@ index()
 	rm -f "$repo/desc"		# the descriptions were here before ept 2.2
 	mv "$out" "$repo/index"
 	echo "$repo/index: $npkg packages, $nfile files"
+}
+
+remove()
+{
+	repo=$1; shift
+	[ -d "$repo/pool" ] || die "$repo/pool: no such directory"
+	for name; do
+		case "$name" in
+		""|.|..|*[!A-Za-z0-9._+-]*) die "'$name': not a package name";;
+		esac
+		[ -d "$repo/pool/$name" ] || [ -d "$repo/nightly/pool/$name" ] ||
+			die "$name: no such package in $repo"
+	done
+	for name; do
+		rm -rf "$repo/pool/$name"
+		[ -d "$repo/nightly/pool" ] && rm -rf "$repo/nightly/pool/$name"
+		echo "$name removed"
+	done
+	index "$repo"
+	[ -d "$repo/nightly/pool" ] && index "$repo/nightly"
+	:
 }
 
 # note <message>: report a file that cannot be published
@@ -494,6 +519,7 @@ EOF
 
 case "$1" in
 add)	shift; add "$@";;
+remove)	[ $# -ge 3 ] || usage; shift; remove "$@";;
 index)	[ $# -eq 2 ] || usage; index "$2";;
 html)	[ $# -eq 2 ] || [ $# -eq 3 ] || usage; html "$2" "$3";;
 *)	usage;;

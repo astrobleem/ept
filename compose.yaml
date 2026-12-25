@@ -1,6 +1,7 @@
 # docker compose exec ept-builder ept-build once         # check everything now
 # docker compose exec ept-builder ept-build once <name>  # force a rebuild of one package
 # docker compose exec ept-builder ept-build rebuild-all  # force a rebuild of everything, list what failed
+# docker compose exec ept-builder ept-build remove <name>  # unpublish a package whose recipe was deleted
 # docker compose exec ept-builder cat $EPT_WORK/log/<name>.log
 #
 # The builder runs each build in a throwaway sandbox container, which it starts

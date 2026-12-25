@@ -93,6 +93,7 @@ Each index line is `name version md5 size mode dest`; the file starts with `#ept
 
 ```
 eptrepo add [-s] [-d <text>] [-r <names>] [-e <elks>] <repo> <name> <version> <file> <dest> [<file> <dest> ...]
+eptrepo remove <repo> <name> ...
 eptrepo index <repo>
 eptrepo html <repo>
 ```
@@ -104,6 +105,8 @@ A package is refused, and the old one left as it was, if it has files that canno
 A package is also refused if it would install a file that another package installs, in either channel, or, with `-e <elks>` (an ELKS source tree; the builder passes its own), a file ELKS itself installs. ELKS's files come from its `elkscmd/Applications`, `elkscmd/ExtApplications` and root filesystem template, for every image size. `-r "<names>"` (`REPLACES="..."` in a recipe) names the packages whose files it may install over on purpose, and `elks` allows ELKS's own files: `ept` and `tinyept` both install `/bin/ept` and name each other and `elks`. The check is one way, so two packages that share files both need to name each other.
 
 `-d` (`DESC="..."` in a recipe) sets the description that `ept list` and `ept search` show. It is at most 50 characters, so it fits on the package's line in `ept list`; the index cuts a longer one there. Without `-d` a package keeps the description it had.
+
+`eptrepo remove` takes packages out of `<repo>` and its `nightly/`, and makes both indexes again. Deleting a recipe does not unpublish its package; on the build server run `ept-build remove <name>` after the deletion is pushed, which also drops the builder's clone and log. `ept list` then shows the package as gone (`-`) for anyone who has it installed; their copy keeps working until `ept remove`.
 
 `eptrepo index` builds the list from whatever is in `pool/`, so a package can also be maintained by hand: copy the files to `pool/<name>/`, write `pool/<name>/VERSION` (and `DESC` if you like), and run `eptrepo index <repo>`.
 

@@ -6,6 +6,9 @@
 #   ept-build once <name>   build one recipe, even if nothing changed
 #   ept-build rebuild-all   build every recipe, even if nothing changed, and
 #                           list the builds that failed (finds hidden breakage)
+#   ept-build remove <name> ...  take packages out of both channels, for a
+#                           recipe that was deleted (a recipe still there
+#                           publishes it again on the next build)
 #
 # Each /recipes/<name>.pkg is a shell fragment that sets:
 #   GIT     git URL of the project
@@ -458,6 +461,22 @@ build_all()
 	fi
 }
 
+# remove_pkgs <name> ...: unpublish packages and drop the builder's clone and log
+remove_pkgs()
+{
+	local name
+	[ $# -gt 0 ] || { log "ERROR: remove: no package named"; return 1; }
+	update_recipes || return 1	# for the warning and the home page
+	eptrepo remove "$REPO" "$@" || return 1
+	for name; do
+		wipe "$WORK/git/$name"
+		rm -f "$WORK/log/$name.log"
+		[ -f "$RECIPES/$name.pkg" ] &&
+			log "WARNING: $RECIPES/$name.pkg still exists: the next build publishes $name again"
+	done
+	eptrepo html "$REPO" "$RECIPES" > /dev/null
+}
+
 # Run one build cycle while holding $WORK/build.lock. The container's own
 # "loop" and a manual "exec ... once" would otherwise run at the same time,
 # racing on git checkouts and on the repository files.
@@ -474,10 +493,11 @@ case "$1" in
 once)	locked build_all "$2";;
 rebuild-all)
 	locked build_all --all;;
+remove)	shift; locked remove_pkgs "$@";;
 loop)	while :; do
 		locked build_all
 		log "sleeping $INTERVAL seconds"
 		sleep "$INTERVAL"
 	done;;
-*)	sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
+*)	sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1;;
 esac
