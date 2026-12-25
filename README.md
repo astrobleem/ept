@@ -2,7 +2,7 @@
 
 A small package manager for [ELKS](https://github.com/ghaerr/elks). It downloads programs from a plain HTTP repository, verifies them, and keeps them up to date.
 
-There are two builds, and both install as `/bin/ept`: the full ept (about 11K), and [tiny ept](#usage-tiny-ept) (under 7K) for floppy systems. They share the same package lists and installed list, so you can switch between them at any time.
+There are two builds, and both install as `/bin/ept`: the full ept (about 11K), and [tiny ept](#usage-tiny-ept) (about 7K) for floppy systems. They share the same package lists and installed list, so you can switch between them at any time.
 
 ### Usage: full ept
 ```
@@ -41,7 +41,7 @@ ept install [-n] <pkgs>  install or update packages
 ept remove <pkgs>        remove packages
 ```
 
-Tiny ept is the full ept cut down to fit a floppy. It is under 7,168 bytes, so it takes 7 blocks on a MINIX floppy.
+Tiny ept is the full ept cut down to fit a floppy. It is under 8,192 bytes, so it takes 8 blocks on a MINIX floppy.
 
 - `ept install tinyept` replaces the full ept with tiny ept. Run the same command once more with tiny ept to tidy the installed list: it then records `/bin/ept` as tinyept's instead of ept's. After that, `ept remove ept` removes what is left of the full ept, its man page. Not before: until the second run, `/bin/ept` is still listed as ept's, and removing ept would delete it.
 - `ept install ept` brings the full ept back.
@@ -52,7 +52,6 @@ It works like the full ept, except:
 - There is no `search`, and no `New package:` notices.
 - It does not check `#min` (see [Repository format](#repository-format)), so it never updates itself.
 - There is no `update`. To update everything, run `ept list` and `ept install` the packages that show `[<installed version>]><newer version>`.
-- `list` shows no descriptions, always uses `>` between versions (it does not record channels), and never cuts the installed version short.
 - There is no `-r`, because `install` downloads every file of the package every time, including files that did not change.
 - A dropped download starts over instead of resuming, and is tried again right away instead of after 5 seconds, up to 3 tries in all.
 
@@ -89,7 +88,7 @@ Every `REPO=` line in `/etc/ept.cfg` is a repository, up to 8 of them. Without t
 
 A project without tags only gets nightlies.
 
-Each index line is `name version md5 size mode dest`; the file starts with `#ept1` and ends with `#end`. A `#d <name> <description>` line after a package's files gives its description; epts before 2.2 and tiny ept ignore it. A `#min <version>` line names the oldest `ept` that can use the repository. When the first repository asks for a newer one, the full ept installs the `ept` package before anything else and stops; run the command again and the new ept carries it out. Only the major and minor numbers are compared. The version comes from `MINEPT` in `server/eptrepo`. `server/eptrepo` maintains it:
+Each index line is `name version md5 size mode dest`; the file starts with `#ept1` and ends with `#end`. A `#d <name> <description>` line after a package's files gives its description. A `#min <version>` line names the oldest `ept` that can use the repository. When the first repository asks for a newer one, the full ept installs the `ept` package before anything else and stops; run the command again and the new ept carries it out. Only the major and minor numbers are compared. The version comes from `MINEPT` in `server/eptrepo`. `server/eptrepo` maintains it:
 
 ```
 eptrepo add [-s] [-d <text>] [-r <names>] [-e <elks>] <repo> <name> <version> <file> <dest> [<file> <dest> ...]
