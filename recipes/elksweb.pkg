@@ -14,12 +14,7 @@ build/ept-deps/client.tar.gz"
 # Failures must propagate with &&: BUILD's status is that of its last command.
 BUILD="tar xzf build/ept-deps/client.tar.gz -C build/ept-deps &&
 ELKSWEB_ELKS=$ELKS MWDIR=build/ept-deps/microwindows-client sh toolchain/build-external.sh &&
-# Stable 0.7 predates the helper; keep both source trees buildable.
-if test -f toolchain/stage-runtime.sh; then
-    sh toolchain/stage-runtime.sh build/ept-root
-else
-    sh toolchain/stage-web-data.sh build/ept-root
-fi &&
+sh toolchain/stage-web-data.sh build/ept-root &&
 mkdir -p build/ept-root/bin &&
 cp build/elksweb build/ept-root/bin/elksweb &&
 cp build/nanox/webnx build/ept-root/bin/webnx &&
