@@ -41,7 +41,7 @@ ept install [-n] <pkgs>  install or update packages
 ept remove <pkgs>        remove packages
 ```
 
-Tiny ept is the full ept cut down to fit a floppy. It is under 8,192 bytes, so it takes 8 blocks on a MINIX floppy.
+Tiny ept is the full ept cut down to fit a floppy. It is under 7,168 bytes, so it takes 7 blocks on a MINIX floppy.
 
 - `ept install tinyept` replaces the full ept with tiny ept. Both install `/bin/ept` and the man page `/lib/man1/ept.1`, so the files simply move from one package to the other: afterwards `ept` is no longer installed, and there is nothing to remove.
 - `ept install ept` brings the full ept back.
@@ -50,8 +50,12 @@ It works like the full ept, except:
 
 - It only uses `http://ept-repo.com`; `/etc/ept.cfg` is not read.
 - There is no `search`, and no `New package:` notices.
+- `list` leaves out installed packages that the repository no longer has (the full ept shows them with `-`).
+- Its usage is in `man ept`; given wrong arguments or any option it only says `see man ept`.
+- It prints `...` while it fetches, installs or removes, and reports errors as codes (`ept: e5`); `man ept` lists them under DIAGNOSTICS.
 - It does not check `#min` (see [Repository format](#repository-format)), so it never updates itself.
 - There is no `update`. To update everything, run `ept list` and `ept install` the packages that show `[<installed version>]><newer version>`.
+- There is no `-n`: it only uses the stable builds. For nightlies, `ept install ept` first.
 - There is no `-r`, because `install` downloads every file of the package every time, including files that did not change.
 - A dropped download starts over instead of resuming, and is tried again right away instead of after 5 seconds, up to 3 tries in all.
 

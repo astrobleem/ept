@@ -84,10 +84,44 @@ ept install -n w16
 ept update
 .fi
 .SH NOTES
-Tiny ept, for floppy systems, has no \fBsearch\fR, \fBupdate\fR or
-\fB\-r\fR, and only uses http://ept-repo.com. It downloads every file
-of a package each time, starts a dropped download over, and never
-updates itself.
+Tiny ept, for floppy systems, has no \fBsearch\fR, \fBupdate\fR,
+\fB\-n\fR or \fB\-r\fR, and only uses the stable builds of
+http://ept-repo.com. It downloads every file
+of a package each time, starts a dropped download over, never
+updates itself, and does not list packages no repository has any more.
 \fBept install ept\fR replaces it with the full ept.
+.SH DIAGNOSTICS
+Tiny ept prints \fB...\fR while it fetches, installs or removes, and
+reports errors by number, followed by the file or package concerned:
+.TP 6
+.B e1
+cannot reach the server
+.TP
+.B e2
+connection lost
+.TP
+.B e3
+server error; the server did not send the file
+.TP
+.B e4
+write error; the disk may be full
+.TP
+.B e5
+checksum mismatch; the download was damaged
+.TP
+.B e6
+cannot write the file
+.TP
+.B e7
+unusable package list
+.TP
+.B e8
+bad path in the package list
+.TP
+.B e9
+no package of that name
+.TP
+.B e10
+that package is not installed
 .SH SEE ALSO
 https://github.com/sammothxc/ept
