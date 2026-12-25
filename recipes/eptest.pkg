@@ -3,5 +3,5 @@ DESC="Test package: installs /root/eptest.txt only"
 GIT=https://github.com/sammothxc/ept.git
 BUILD="true"
 FILES="eptest/eptest.txt:/root/eptest.txt"
-# nightlies only: no ept release has eptest/ yet
+# nightlies only: it is for testing ept, not something users need in their list
 STABLE=no
