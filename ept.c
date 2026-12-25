@@ -70,9 +70,9 @@
 #define DB          DIR "/inst"
 #define DBNEW       DIR "/inst.new"
 #ifndef TINY
-#define VERSION     "2.4"
+#define VERSION     "2.5"
 #define VMAJOR      2           /* VERSION in numbers, for "#min" */
-#define VMINOR      4
+#define VMINOR      5
 #define CONFIG      ROOT "/etc/ept.cfg"
 #define INDEXNEW    DBNEW       /* the temporary files are never needed at once: */
                                 /* a new list, a new installed list */
