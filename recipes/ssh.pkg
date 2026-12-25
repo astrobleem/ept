@@ -1,0 +1,5 @@
+# ssh: SSH client for ELKS, from the dropbear repository (a Dropbear port)
+DESC="SSH client based on Dropbear"
+GIT=https://github.com/sammothxc/dropbear.git
+BUILD="make -f Makefile.elks"
+FILES="ssh:/bin/ssh"
