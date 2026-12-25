@@ -2,4 +2,5 @@
 DESC="SSH client based on Dropbear"
 GIT=https://github.com/sammothxc/dropbear.git
 BUILD="make -f Makefile.elks"
-FILES="ssh:/bin/ssh"
+FILES="ssh:/bin/ssh
+ssh.1:/lib/man1/ssh.1"

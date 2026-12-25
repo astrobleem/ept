@@ -2,4 +2,5 @@
 DESC="System information fetch with an ASCII logo"
 GIT=https://github.com/sammothxc/fetch.git
 BUILD="make ELKS=$ELKS"
-FILES="fetch:/bin/fetch"
+FILES="fetch:/bin/fetch
+fetch.1:/lib/man1/fetch.1"

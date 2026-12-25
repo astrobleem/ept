@@ -4,4 +4,5 @@ DESC="MicroPython (kernel needs CONFIG_EXEC_OS2=y)"
 GIT=https://github.com/sammothxc/micropython.git
 BRANCH=elks-port
 BUILD="make -C ports/elks"
-FILES="ports/elks/build/micropython:/bin/python"
+FILES="ports/elks/build/micropython:/bin/python
+ports/elks/python.1:/lib/man1/python.1"
