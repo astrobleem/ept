@@ -11,7 +11,7 @@ ept search [-n] [<text>]      find packages by name or description
 ept install [-n] [-r] <pkgs>  install or update packages
 ept update                    update everything installed
 ept remove <pkgs>             remove packages
-  -n  use the nightly builds instead of the tagged releases
+  -n  use the nightly builds (development builds, for testing)
   -r  fetch every file of the packages again, changed or not
 ```
 
@@ -30,7 +30,7 @@ cowsay  [000000]>fd42a87 1K
 Install 11K, 2 files (396K, 11 files free)? [Y/n]
 ```
 
-`-n` uses the nightly builds instead of the tagged releases. A package installed with `-n` stays on the nightly channel for `update` until it is installed again without `-n`.
+`-n` uses the nightly builds: development builds of each project's latest code, rebuilt as it changes, for developers and the people testing for them. They can be unfinished or broken, and most users never need them. A package installed with `-n` stays on the nightly channel for `update` until it is installed again without `-n`.
 
 While a file downloads, a bar fills with one `#` per sixteenth of it. Files a new version no longer has are deleted. A file belongs to the package that installed it last, so removing one package never deletes a file another package has taken over.
 
@@ -124,7 +124,7 @@ FILES="build/hello:/bin/hello"
 - `FILES` maps what the build made to where it goes on ELKS. Keep file names 8.3, so they work on FAT. A file another package or ELKS already installs is refused unless `REPLACES` names that package (or `elks`).
 - Think small. Install as few files as you can and give commands names users would guess. Use what ELKS already has rather than adding helpers. Many people run ELKS from floppies, where every file costs blocks and inodes.
 - Have your program print a short usage message (`-h`, or when it is run wrong) that works on every system. A package that needs more can ship one man page named after the package as `/lib/man1/<package>.1`, covering all its commands so `man <package>` is all a user has to know. ELKS's `man` shows it on 1440k and larger systems. Use a short form of the name when the package name isn't 8.3 (`picomem` for `picomem-elks`), and mention it in `DESC`, e.g. `(man picomem)`. Only a program complex enough to need its own page gets one. Write it with the plain `-man` macros (`.TH`, `.SH`, `.B`, `.I`, `.TP`; no `tbl` or `-mdoc`) and leave it uncompressed: the compressed name, `<package>.1.Z`, is not 8.3, and ELKS cannot create it on FAT.
-- Stable builds come from your newest version tag (`v1.2`, `1.2.3`), and nightlies from the head of your default branch, or `BRANCH`. Set `STABLE=no` to publish nightlies only.
+- Stable builds come from your newest version tag (`v1.2`, `1.2.3`), and nightlies from the head of your default branch, or `BRANCH`. Users install the stable builds: tag a release once your program works, and tag again for each fix or feature they should get. Nightlies (`ept install -n`) are for you and anyone you ask to test, not for users. `STABLE=no` publishes nightlies only, for a project that has no working release yet.
 - The builder checks for new tags, commits and recipes every hour.
 
 Every field is described at the top of `server/build.sh`.
@@ -141,7 +141,7 @@ Before a recipe is merged, check that:
 - It installs as few files as it needs- The program and what it can't run without, no READMEs or release notes.
 - Documentation is a usage message or one man page- named after the package, at `/lib/man1/<package>.1`, instead of text files or a page per command.
 - `DESC` is at most 90 characters- 45 fit on a package's own line in `ept list`, but some packages greatly benefit from a more thorough explanation.
-- Stable builds work- Unless `STABLE=no`, the newest version tag (or `STABLE_TAG`) exists and builds with this recipe.
+- Stable builds work- Unless `STABLE=no`, the newest version tag (or `STABLE_TAG`) exists and builds with this recipe. A program that works well enough for users has a release tag; nightly-only is for projects without a single reliable build yet.
 - The size suits floppy users- or the pull request says how big the package is so floppy users can make an informed decision.
 
 ### The package builder

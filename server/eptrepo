@@ -382,7 +382,8 @@ ept search [-n] [&lt;text&gt;]         find packages by name or description
 ept install [-n] [-r] &lt;pkg&gt; ...  install or update packages
 ept update                       update everything installed
 ept remove &lt;pkg&gt; ...             remove packages</pre>
-<p><tt>-n</tt> uses nightly builds of the latest code instead of releases. A package
+<p><tt>-n</tt> uses nightly builds: development builds of the latest code, for developers
+and testers. They can be broken; most users never need them. A package
 installed with <tt>-n</tt> stays on nightlies until it is installed again without it.
 <tt>-r</tt> fetches every file of the packages again, changed or not.
 <tt>install</tt> and <tt>update</tt> ask before downloading; scripts answer by piping:
@@ -415,7 +416,7 @@ EOF
 				t = names[j]; names[j] = names[j - 1]; names[j - 1] = t
 			}
 		printf "<p>%d package%s. Releases are built from each project%ss version tags,\n", n, n == 1 ? "" : "s", "\047"
-		print "nightlies from its latest code.</p>"
+		print "nightlies, for testing, from its latest code.</p>"
 		for (i = 1; i <= n; i++) {
 			p = names[i]
 			print "<h3>" p "</h3>"
