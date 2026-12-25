@@ -86,11 +86,7 @@
 #endif
 #endif
 
-#ifdef OLD_RESOLV               /* ELKS libc before in_resolv() took ancount */
-#define resolve(h)  in_resolv(h, NULL)
-#else
 #define resolve(h)  in_resolv(h, NULL, NULL)
-#endif
 
 static char buf[1024];          /* network and copying */
 #ifdef TINY

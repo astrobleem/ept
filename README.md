@@ -61,7 +61,7 @@ It works like the full ept, except:
 
 ### On ELKS
 
-- Build: `make` for the full ept or `make tinyept` for tiny ept, then copy the result to `/bin/ept`. Both come from `ept.c`; tiny ept is the same source built with `-DTINY`. Both need `ia16-elf-gcc` with the ELKS libc, including its regparmcall variant (`-mregparmcall`), which the ELKS libc build makes. With an ELKS libc from before `in_resolv()` took three arguments, add `TINYFLAGS=-DOLD_RESOLV`.
+- Build: `make` for the full ept or `make tinyept` for tiny ept, then copy the result to `/bin/ept`. Both come from `ept.c`; tiny ept is the same source built with `-DTINY`. Both need `ia16-elf-gcc` with the ELKS libc, including its regparmcall variant (`-mregparmcall`), which the ELKS libc build makes.
 - Repository: defaults to `http://ept-repo.com` (`http://ept.samwarr.dev` before 1.10, still served). To use others, put `REPO=http://host[:port][/path]` lines in `/etc/ept.cfg`, where host is a name (looked up with DNS) or an IP address; see [Repositories](#repositories).
 - State: `/etc/ept/index` and `/etc/ept/nindex` are the package lists (`index.1`, `nindex.1` and so on for extra repositories), `/etc/ept/inst` records what is installed.
 - Networking must be up first (`net start`).

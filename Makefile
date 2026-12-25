@@ -9,15 +9,13 @@ CFLAGS = -mcmodel=small -melks-libc -mtune=i8086 -Wall -Os
 # the others turn off optimizations that make these programs bigger, not faster where it matters:
 # about 200 bytes off the full build (a 1K block on MINIX) and 48 off tiny ept
 SMALL = -mregparmcall -fno-inline-small-functions -fno-caller-saves -fno-reorder-blocks -fno-optimize-sibling-calls
-# ELKS libc from before in_resolv() took three arguments needs TINYFLAGS=-DOLD_RESOLV
-TINYFLAGS =
 
 # the full one nests its line reader, so it needs more stack than tiny ept
 ept: ept.c
-	$(CC) $(CFLAGS) $(SMALL) $(TINYFLAGS) -maout-heap=256 -maout-stack=4096 -o $@ ept.c
+	$(CC) $(CFLAGS) $(SMALL) -maout-heap=256 -maout-stack=4096 -o $@ ept.c
 
 tinyept: ept.c
-	$(CC) $(CFLAGS) $(SMALL) $(TINYFLAGS) -DTINY -maout-heap=256 -maout-stack=2048 -o $@ ept.c
+	$(CC) $(CFLAGS) $(SMALL) -DTINY -maout-heap=256 -maout-stack=2048 -o $@ ept.c
 
 clean:
 	rm -f ept tinyept
