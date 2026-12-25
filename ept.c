@@ -677,23 +677,10 @@ bad:
     exit(1);
 }
 
-/* the repositories of the config; without a config, write the full ept's */
+/* the repositories of the config; without any, the default */
 static void readcfg(void)
 {
-    static const char cfg[] =
-        "# ept repositories, one REPO= line each.\n"
-        "# WARNING: every repository can replace any file on this system.\n"
-        "# Only add ones you trust. Only the FIRST can update ept; add others\n"
-        "# below it: for other packages, a later line overrides an earlier one.\n"
-        "\n"
-        "REPO=" DEFREPO "\n";
-    int fd;
-
-    if (eachline(CONFIG, cfgline) < 0
-            && (fd = open(CONFIG, O_WRONLY | O_CREAT | O_EXCL, 0644)) >= 0) {
-        write(fd, cfg, sizeof(cfg) - 1);
-        close(fd);
-    }
+    eachline(CONFIG, cfgline);
     if (!nrepo)
         cfgline((char *)"REPO=" DEFREPO);
 }

@@ -50,10 +50,18 @@ installed again without it.
 Download every file of the packages again, changed or not.
 .SH REPOSITORIES
 The repositories are the \fBREPO=\fR lines of \fI/etc/ept.cfg\fR, up to 8,
-e.g. REPO=http://ept-repo.com. Without that file, http://ept-repo.com is
-used. A package comes from the last line that has it, except ept itself:
-only the first repository can update ept. Every repository can replace
-any file on the system, so only add ones you trust.
+e.g. REPO=http://ept-repo.com. Without that file, or without a REPO= line
+in it, http://ept-repo.com is used; ept does not create it. A package comes
+from the last line that has it, except ept itself: only the first
+repository can update ept, so to add one, list http://ept-repo.com first:
+.PP
+.nf
+REPO=http://ept-repo.com
+REPO=http://host[:port][/path]
+.fi
+.PP
+Every repository can replace any file on the system, so only add ones
+you trust.
 .SH FILES
 .TP 20
 .I /etc/ept.cfg

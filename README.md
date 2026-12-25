@@ -67,7 +67,7 @@ Every download is checked against the size and MD5 in the package list before it
 
 ### Repositories
 
-Every `REPO=` line in `/etc/ept.cfg` is a repository, up to 8 of them; if the file does not exist, `ept` creates it with the contents of [`ept.cfg`](ept.cfg) the first time it runs a command (`ept` on its own only prints the usage). Without a `REPO=` line in it, `http://ept-repo.com` is used.
+Every `REPO=` line in `/etc/ept.cfg` is a repository, up to 8 of them. Without the file, or without a `REPO=` line in it, `http://ept-repo.com` is used; ept does not create it (before 2.4 it wrote one on first run). To add a repository, create it with the primary first, as in the example [`ept.cfg`](ept.cfg).
 
 **Every repository you list can install and replace files anywhere on the system, so only add ones you trust.**
 
