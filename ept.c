@@ -32,10 +32,10 @@
  * the full ept, which carries on with the same files.
  *
  * All it relies on is the repository format, which every ept shares:
- *   <repo>/index         first line "#ept1", last line "#end", other "#" lines
- *                        ignored; one line per file: name version md5 size mode dest
- *                        (the full ept reads "#d <name> <description>" after
- *                        a package's files, for list and search)
+ *   <repo>/index         first line "#ept1", last line "#end"; in between, one
+ *                        line per file: name version md5 size mode dest, and
+ *                        after a package's files "#d <name> <description>".
+ *                        Other "#" lines are ignored.
  *   <repo>/pool/<name><dest>   each file
  *   <repo>/nightly/...   the same again for the nightly builds
  * and the installed list /etc/ept/inst: name version md5 dest channel (s or n)
@@ -112,6 +112,8 @@ static char *chan = "";         /* -n: "/nightly" */
 static char *idx = INDEX;       /* the list of the channel */
 static char cname[] = " s\n";  /* the channel in the installed list */
 static char *f[6];              /* fields of the current line */
+static char fver[256];          /* the version findrepo() found, or being installed;
+                                   ept list: the description */
 
 #ifdef TINY                     /* the one repository */
 #define RHOST       REPOHOST
@@ -133,7 +135,6 @@ static int listing;             /* ept list: an old package list beats none */
 static int fresh;               /* -r: fetch every file again */
 static unsigned long from;      /* bytes of the file already fetched: where to resume */
 static int anyn, got;           /* a package came from the nightly builds; files fetched */
-static char fver[256];          /* the version findrepo() found, or being installed */
 static char *text;              /* ept search: what to look for */
 static int matches;             /* packages search found */
 static int newer;               /* the list just fetched needs a newer ept */
@@ -811,13 +812,14 @@ static int findrepo(char *name)
 #endif
 
 /* ---- list */
-static char inst[512];          /* installed packages: " name version" each */
+static char inst[512];          /* installed packages: " name version channel " each;
+                                   ept list makes the channel upper case once shown */
 #ifdef TINY
 static char prev[256], avail[256]; /* fields of a line fit */
 #endif
 static unsigned total;          /* K, each file a whole number of 1K blocks */
+static char *ich;               /* in inst, the channel of the last instver() found */
 #ifndef TINY
-static char ich;                /* the channel of the last instver() found */
 static int cur, show;           /* the repository listed; its package is shown */
 #endif
 #define NAMEW 9                 /* the name column: 8.3 names, and a space */
@@ -832,20 +834,14 @@ static void instline(char *s)
     if (f[4][0] == 'n')
         anyn = 1;
 #endif
-#ifdef TINY
-    if (strlen(inst) + strlen(f[0]) + strlen(f[1]) + 3 < sizeof(inst)) {
-#else
     if (strlen(inst) + strlen(f[0]) + strlen(f[1]) + 5 < sizeof(inst)) {
-#endif
         strcat(inst, " ");
         strcat(inst, f[0]);
         strcat(inst, " ");
         strcat(inst, f[1]);
         strcat(inst, " ");
-#ifndef TINY
         strcat(inst, f[4]);             /* " name version channel " */
         strcat(inst, " ");
-#endif
     }
 }
 
@@ -863,9 +859,7 @@ static char *instver(const char *name)
             if (e - p < sizeof(v)) {
                 memcpy(v, p, e - p);
                 v[e - p] = '\0';
-#ifndef TINY
-                ich = e[1];
-#endif
+                ich = e + 1;
                 return v;
             }
         }
@@ -891,7 +885,6 @@ static void pad(const char *s, int w)
     while (--w > 0);
 }
 
-#ifndef TINY
 /* a "#d <name> <description>" line after prev's files: its description, into
    fver (free until listline() calls findrepo() for the next package) */
 static void descline(char *s)
@@ -902,6 +895,7 @@ static void descline(char *s)
         strcpy(fver, s + n + 4);
 }
 
+#ifndef TINY
 /* does s have the search text in it, in any case? */
 static int hastext(const char *s)
 {
@@ -923,18 +917,14 @@ static int hastext(const char *s)
 static void verout(char *v, char *nv, char *sep, unsigned k)
 {
     char *s = num(k);
-#ifndef TINY
     int n;
-#endif
 
     if (!v)
         v = nv;
     else if (strcmp(v, nv)) {
-#ifndef TINY
         n = 14 - strlen(s) - strlen(nv);
         if (n > 0 && strlen(v) > n)
             v[n] = '\0';                /* cut the installed version to fit */
-#endif
         strcat(inbrackets(v), sep);
         v = strcat(buf, nv);
     } else
@@ -964,69 +954,68 @@ static void showpkg(void)
     }
 #endif
     pad(prev, NAMEW);
-    v = instver(prev);
-#ifdef TINY
-    verout(v, avail, ">", total);
-#else                                   /* from the other channel "[d25d1ab] 2.1" */
-    verout(v, avail, ich == cname[1] ? ">" : " ", total);
+    v = instver(prev);                  /* from the other channel "[d25d1ab] 2.1" */
+    verout(v, avail, v && *ich == cname[1] ? ">" : " ", total);
+    if (v)
+        *ich &= ~32;                    /* shown: not gone */
     if (fver[0]) {                      /* the description, after the size; */
         out(" ");                       /* the server cuts it to fit the line */
         out(fver);
     }
-#endif
     out("\n");
 }
 
 static void listline(char *s)
 {
-#ifndef TINY
     descline(s);
-#endif
     if (!pkgline(s))
         return;
     if (strcmp(f[0], prev)) {
         showpkg();
         strcpy(prev, f[0]);
         strcpy(avail, f[1]);
-        total = 0;
-#ifndef TINY
-        total = kb(f[3]);
-        show = findrepo(prev) == cur;   /* reads other lists: f[] is done with */
         fver[0] = '\0';                 /* no description yet */
-        return;
+        total = kb(f[3]);
+#ifndef TINY
+        show = findrepo(prev) == cur;   /* reads other lists: f[] is done with */
 #endif
+        return;
     }
     total += kb(f[3]);
 }
 
-#ifdef TINY
-static int list(void)
+/* the installed packages that no package list has: those not shown */
+static void gone(void)
 {
-    inst[0] = ' ';
-    eachline(DB, instline);
-    eachline(idx, listline);
-    showpkg();
-    return 0;
-}
-#else
-/* an installed package that no package list has */
-static void goneline(char *s)
-{
-    if (split(s) != 5 || !strcmp(f[0], prev))
-        return;
-    strcpy(prev, f[0]);
-    inbrackets(f[1]);                   /* findrepo() reuses f[] */
-    if (findrepo(prev) >= 0)
-        return;
-    pad(prev, NAMEW);
-    pad(buf, 18);
-    out("-\n");
+    char *p = inst, *n, *v;
+
+    for (;;) {                          /* " name version channel " each */
+        while (*p == ' ')
+            p++;
+        if (!*p)
+            return;
+        n = p;
+        p = strchr(p, ' ');
+        *p++ = '\0';
+        v = p;
+        p = strchr(p, ' ');
+        *p++ = '\0';
+        if (*p++ >= 'a') {
+            pad(n, NAMEW);
+            pad(inbrackets(v), 18);
+            out("-\n");
+        }
+    }
 }
 
 static int list(void)
 {
     inst[0] = ' ';
     eachline(DB, instline);
+#ifdef TINY
+    eachline(idx, listline);
+    showpkg();
+#else
     for (cur = 0; cur < nrepo; cur++) {
         if (!(LIVE & 1 << cur))
             continue;
@@ -1041,11 +1030,10 @@ static int list(void)
         say("no package matches ", text);
         return 1;
     }
-    prev[0] = '\0';
-    eachline(DB, goneline);
+#endif
+    gone();
     return 0;
 }
-#endif
 
 /* ---- install */
 
