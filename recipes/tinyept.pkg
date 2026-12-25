@@ -4,4 +4,5 @@ DESC="Tiny ept for floppy systems; replaces full ept"
 REPLACES="ept elks"
 GIT=https://github.com/sammothxc/ept.git
 BUILD="make tinyept"
-FILES="tinyept:/bin/ept"
+FILES="tinyept:/bin/ept
+ept.1:/lib/man1/ept.1"
