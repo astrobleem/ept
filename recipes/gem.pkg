@@ -3,6 +3,8 @@ DESC="FreeGEM/OpenGEM desktop: clock, calculator, HTTP viewer, IRC"
 # a newer build of an app ELKS can ship (elkscmd/ExtApplications)
 REPLACES="elks"
 GIT=https://github.com/parabyte/Gem-elks.git
+# no release tags yet: nightly only until there is one
+STABLE=no
 BUILD="make -f Makefile.elks ELKS_ROOT=$ELKS ELKS_CROSS=/usr/bin"
 FILES="build/bin/gem:/bin/gem
 build/bin/gemdesk:/bin/gemdesk
