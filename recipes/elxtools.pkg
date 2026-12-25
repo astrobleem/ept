@@ -1,5 +1,5 @@
 # HP 200LX firmware tools only; Cmdr and scrcap are separate packages.
-DESC="HP 200LX battery, status and hardware-control tools"
+DESC="HP 200LX battery, status and hardware tools"
 GIT=https://github.com/l00nix/HP-200LX-elx-suite.git
 BUILD='ELKS="$ELKS" sh build.sh'
 FILES="build/elxstat:/bin/elxstat
