@@ -64,6 +64,22 @@ BUILD_TMP=${BUILD_TMP:-1g}		# size of the sandbox's /tmp, in memory
 OUT_LIMIT=${OUT_LIMIT:-67108864}	# bytes one package may publish
 FETCH_LIMIT=${FETCH_LIMIT:-268435456}	# bytes one FETCH download may have
 export ELKS
+GIT_TIMEOUT=${GIT_TIMEOUT:-900}		# seconds one clone or fetch may take
+EPT_ALLOW_FILE_GIT=${EPT_ALLOW_FILE_GIT:-}	# 1: recipes may use file:// (local tests only)
+
+# Git, as the builder runs it on projects' repositories: no system or user
+# settings, no hooks, nothing but https (file:// only for local tests), and
+# every object it receives is checked. It never checks out a project's files
+# here; that happens in a sandbox (CHECKOUT_SCRIPT).
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
+export GIT_CONFIG_COUNT=7
+export GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
+export GIT_CONFIG_KEY_1=protocol.allow GIT_CONFIG_VALUE_1=never
+export GIT_CONFIG_KEY_2=protocol.https.allow GIT_CONFIG_VALUE_2=always
+export GIT_CONFIG_KEY_3=protocol.file.allow GIT_CONFIG_VALUE_3=$([ "$EPT_ALLOW_FILE_GIT" = 1 ] && echo always || echo never)
+export GIT_CONFIG_KEY_4=transfer.fsckObjects GIT_CONFIG_VALUE_4=true
+export GIT_CONFIG_KEY_5=submodule.recurse GIT_CONFIG_VALUE_5=false
+export GIT_CONFIG_KEY_6=core.fsmonitor GIT_CONFIG_VALUE_6=false
 
 log() { echo "[$(date '+%F %T')] $*"; }
 
@@ -215,7 +231,10 @@ update_recipes()
 fetch_files()
 {
 	local name=$1 url sum dest file got
+	local -
+	set -f				# FETCH is split into words, never expanded
 	FETCHED= FETCH_MOUNTS=()
+	# shellcheck disable=SC2086
 	set -- $FETCH
 	if [ $(($# % 3)) -ne 0 ]; then
 		log "ERROR: $name: FETCH must be <url> <sha256> <path> triples"
@@ -294,6 +313,21 @@ printf "%s" "$EPT_FETCHED" | while read -r sum dest; do
 done || { echo "ept-build: cannot put the FETCH files in place"; exit 1; }
 eval "$EPT_BUILD"'
 
+# What a sandbox runs to check out a project's commit ($EPT_COMMIT of the
+# builder's clone $EPT_SRC, mounted read-only) into its fresh build directory:
+# git writes the project's files, symlinks included, only in here. The clone
+# belongs to the builder, so it is named a safe directory, in the sandbox's
+# own throwaway $HOME (git only takes that setting from a user's config).
+CHECKOUT_SCRIPT='
+set -e
+git config --global safe.directory "$EPT_SRC/.git"
+git config --global --add safe.directory "$EPT_SRC"
+g() { git -c core.hooksPath=/dev/null -c protocol.allow=never \
+	-c protocol.file.allow=always -c core.fsmonitor=false "$@"; }
+g -c init.defaultBranch=ept init -q
+g fetch -q --tags "$EPT_SRC" "+refs/remotes/origin/*:refs/remotes/origin/*"
+g checkout -q --detach "$EPT_COMMIT"'
+
 # What a second sandbox runs to collect the files to publish into /out/<n>,
 # one for each FILES pair. A symlink given in FILES is copied as what it
 # points to, here in the sandbox; symlinks inside a directory stay links,
@@ -324,13 +358,15 @@ build_one()
 	commit=$(git -C "$src" rev-parse --verify -q "$ref^{commit}") || { log "ERROR: $name: no commit $ref"; return 1; }
 	fetch_files "$name" || return 1
 	wipe "$tree" && wipe "$out" || return 1
-	# a copy made with fetch, which never shares files with $src
-	mkdir -p "$tree" "$out" &&
-	git -C "$tree" -c init.defaultBranch=ept init -q &&
-	git -C "$tree" fetch -q --tags "$src" '+refs/remotes/origin/*:refs/remotes/origin/*' &&
-	git -C "$tree" checkout -q --detach "$commit" || { log "ERROR: $name: cannot check out $ref"; return 1; }
-	chown -R "$SANDBOX_UID:$SANDBOX_UID" "$tree" "$out" || return 1
+	mkdir -p "$tree" "$out" && chown "$SANDBOX_UID:$SANDBOX_UID" "$tree" "$out" || return 1
 	: > "$logf"
+	# a copy made with fetch, which never shares files with $src, in a sandbox
+	sandbox "$name-checkout" "$logf" "$CHECKOUT_SCRIPT" -w "$tree" -v "$tree:$tree" -v "$src:$src:ro" \
+		-e EPT_SRC="$src" -e EPT_COMMIT="$commit" || {
+		log "ERROR: $name: cannot check out $ref, see $logf"
+		tail -5 "$logf" | cut -c1-200
+		return 1
+	}
 	if ! sandbox "$name" "$logf" "$BUILD_SCRIPT" -w "$tree" -v "$tree:$tree" \
 			-v "$tc/elks:$ELKS:ro" -v "$tc/ia16-elf:/usr/ia16-elf:ro" "${FETCH_MOUNTS[@]}" \
 			-e EPT_BUILD="$BUILD" -e EPT_FETCHED="$FETCHED"; then
@@ -360,6 +396,112 @@ build_one()
 	wipe "$out"
 }
 
+# The fields a recipe may set
+RECIPE_FIELDS="GIT BUILD FILES FETCH BRANCH STABLE STABLE_TAG SKIP DESC REPLACES"
+
+# read_recipe <file>: set the recipe's fields without running it. A recipe is
+# comments and KEY=value lines; a value is a word, or in "..." or '...' (which
+# may span lines). Values are taken as written: nothing in them is expanded
+# here, and only BUILD, which runs in the sandbox, may contain $.
+read_recipe()
+{
+	local f=$1 line key= val q rest n=0 seen=" "
+	local -
+	set -f
+	# shellcheck disable=SC2034  # the fields are used by the caller
+	GIT= BUILD= FILES= FETCH= BRANCH= STABLE= STABLE_TAG= SKIP= DESC= REPLACES=
+	while IFS= read -r line || [ -n "$line" ]; do
+		n=$((n + 1))
+		if [ -n "$key" ]; then                  # inside a quoted value
+			if [[ $line == *"$q"* ]]; then
+				[[ $line == *"$q" && ${line%"$q"} != *"$q"* ]] ||
+					{ log "ERROR: $f:$n: text after the closing quote"; return 1; }
+				val+=$'\n'${line%"$q"}
+				setfield "$f" "$key" "$val" || return 1
+				key=
+			else
+				val+=$'\n'$line
+			fi
+			continue
+		fi
+		[[ $line =~ ^[[:space:]]*(#.*)?$ ]] && continue
+		[[ $line =~ ^([A-Z_]+)=(.*)$ ]] || { log "ERROR: $f:$n: not a comment or KEY=value line"; return 1; }
+		key=${BASH_REMATCH[1]} rest=${BASH_REMATCH[2]}
+		case " $RECIPE_FIELDS " in
+		*" $key "*) ;;
+		*) log "ERROR: $f:$n: $key is not a recipe field"; return 1;;
+		esac
+		case "$seen" in *" $key "*) log "ERROR: $f:$n: $key is set twice"; return 1;; esac
+		seen+="$key "
+		case "$rest" in
+		\"*|\'*)
+			q=${rest:0:1} rest=${rest:1}
+			if [[ $rest == *"$q"* ]]; then
+				[[ $rest == *"$q" && ${rest%"$q"} != *"$q"* ]] ||
+					{ log "ERROR: $f:$n: text after the closing quote"; return 1; }
+				setfield "$f" "$key" "${rest%"$q"}" || return 1
+				key=
+			else
+				val=$rest
+			fi;;
+		*)
+			[[ $rest =~ ^[A-Za-z0-9._/:@+=-]*$ ]] ||
+				{ log "ERROR: $f:$n: quote a value with spaces or other characters"; return 1; }
+			setfield "$f" "$key" "$rest" || return 1
+			key=;;
+		esac
+	done < "$f"
+	[ -z "$key" ] || { log "ERROR: $f: the quote of $key is never closed"; return 1; }
+	check_recipe "$f"
+}
+
+# setfield <file> <key> <value>
+setfield()
+{
+	case "$3" in
+	*[\`\\]*) log "ERROR: $1: $2 contains \` or \\"; return 1;;
+	esac
+	if [ "$2" != BUILD ]; then
+		case "$3" in *'$'*) log "ERROR: $1: only BUILD may contain \$"; return 1;; esac
+	fi
+	printf -v "$2" '%s' "$3"
+}
+
+# check_recipe <file>: the fields have the form the builder needs
+check_recipe()
+{
+	local f=$1 pair from to v
+	local -
+	set -f
+	if [ -z "$GIT" ] || [ -z "$BUILD" ] || [ -z "$FILES" ]; then
+		log "ERROR: $f must set GIT, BUILD and FILES"
+		return 1
+	fi
+	case "$GIT" in
+	https://[A-Za-z0-9]*) ;;
+	file:///[A-Za-z0-9]*) [ "$EPT_ALLOW_FILE_GIT" = 1 ] || { log "ERROR: $f: GIT must be an https:// URL"; return 1; };;
+	*) log "ERROR: $f: GIT must be an https:// URL"; return 1;;
+	esac
+	[[ $GIT =~ ^[A-Za-z0-9._~:/?#@%+=-]+$ ]] || { log "ERROR: $f: GIT has characters a URL does not need"; return 1; }
+	for v in BRANCH STABLE_TAG; do
+		if [ -n "${!v}" ] && { [[ ! ${!v} =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] || [[ ${!v} == *..* ]]; }; then
+			log "ERROR: $f: $v must be a branch or tag name"
+			return 1
+		fi
+	done
+	case "$STABLE" in ""|no) ;; *) log "ERROR: $f: STABLE is no or not set"; return 1;; esac
+	case "$SKIP" in ""|yes) ;; *) log "ERROR: $f: SKIP is yes or not set"; return 1;; esac
+	case "$DESC" in *$'\n'*) log "ERROR: $f: DESC must be one line"; return 1;; esac
+	[[ $REPLACES =~ ^[A-Za-z0-9._+\ -]*$ ]] || { log "ERROR: $f: REPLACES is package names"; return 1; }
+	for pair in $FILES; do
+		from=${pair%%:*} to=${pair#*:}
+		if [ "$from" = "$pair" ] || [[ ! $from =~ ^[A-Za-z0-9._/+-]+$ ]] || [[ ! $to =~ ^/[A-Za-z0-9._/+-]*$ ]]; then
+			log "ERROR: $f: FILES entry $pair is not <path in the build>:<absolute path>"
+			return 1
+		fi
+	done
+}
+
 # build_recipe <file> [force]
 build_recipe()
 {
@@ -368,19 +510,14 @@ build_recipe()
 	case "$name" in
 	""|*[!A-Za-z0-9._+-]*|.*) log "ERROR: $recipe: bad package name"; return 1;;
 	esac
-	GIT= BUILD= FILES= FETCH= BRANCH= STABLE= STABLE_TAG= SKIP= DESC= REPLACES=
-	. "$recipe"
-	[ "$SKIP" = yes ] || SKIP=
-	if [ -z "$GIT" ] || [ -z "$BUILD" ] || [ -z "$FILES" ]; then
-		log "ERROR: $recipe must set GIT, BUILD and FILES"
-		return 1
-	fi
+	read_recipe "$recipe" || return 1
 	# the builder's own clone: only fetched and read, never built in
 	src=$WORK/git/$name
 	if [ ! -d "$src/.git" ]; then
-		git clone -q --no-checkout "$GIT" "$src" || { log "ERROR: $name: cannot clone $GIT"; return 1; }
+		timeout "$GIT_TIMEOUT" git clone -q --no-checkout -- "$GIT" "$src" ||
+			{ log "ERROR: $name: cannot clone $GIT"; wipe "$src"; return 1; }
 	else
-		git -C "$src" fetch -q --tags --prune origin || { log "ERROR: $name: fetch failed"; return 1; }
+		timeout "$GIT_TIMEOUT" git -C "$src" fetch -q --tags --prune origin || { log "ERROR: $name: fetch failed"; return 1; }
 	fi
 
 	# stable: newest release tag. Only plain versions qualify, so pre-release

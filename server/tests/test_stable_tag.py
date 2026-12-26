@@ -33,10 +33,10 @@ class StableTagTests(unittest.TestCase):
         commands = []
         for number, settings in enumerate(options):
             recipe = self.root / ('pkg%d.pkg' % number)
-            recipe.write_text('GIT=%s\nBUILD=true\nFILES=x:/bin/x\n%s\n' %
+            recipe.write_text('GIT=file://%s\nBUILD=true\nFILES=x:/bin/x\n%s\n' %
                               (shlex.quote(str(self.source)), settings))
             commands.append('build_recipe %s force || exit $?' % shlex.quote(str(recipe)))
-        script = '''export WORK=%s REPO=%s
+        script = '''export EPT_ALLOW_FILE_GIT=1 WORK=%s REPO=%s
 . %s
 mkdir -p "$WORK/src"
 build_one() { printf '%%s %%s %%s\\n' "$1" "$2" "$3" >> %s; }

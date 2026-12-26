@@ -59,8 +59,8 @@ class SandboxTests(unittest.TestCase):
     def build(self, settings, prelude='', timeout=None):
         """Build recipe 'pkg' with <settings> as a nightly; return the result."""
         recipe = self.root / 'pkg.pkg'
-        recipe.write_text('GIT=%s\nSTABLE=no\n%s\n' % (shlex.quote(str(self.source)), settings))
-        script = '''export WORK=%s REPO=%s IMAGE=%s SANDBOX_UID=%d PATH=%s:$PATH
+        recipe.write_text('GIT=file://%s\nSTABLE=no\n%s\n' % (shlex.quote(str(self.source)), settings))
+        script = '''export EPT_ALLOW_FILE_GIT=1 WORK=%s REPO=%s IMAGE=%s SANDBOX_UID=%d PATH=%s:$PATH
 %s
 . %s
 mkdir -p "$WORK/git" "$WORK/log"
