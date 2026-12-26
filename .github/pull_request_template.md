@@ -10,7 +10,7 @@
 - [ ] `BUILD` only builds the project's own source; anything else is in `FETCH`, pinned with its SHA-256
 - [ ] Installed file names are 8.3
 - [ ] Installs as few files as it needs (no READMEs or release notes)
-- [ ] Documentation is a usage message or one man page named after the package (`/lib/man1/<package>.1`)
+- [ ] Documentation is a usage message or one man page, named after the command (`/lib/man1/ssh.1`) or, for a set of commands, after the package (`/lib/man1/picomem.1`)
 - [ ] The package name is 8.3 (at most 8 characters, lowercase)
 - [ ] `DESC` is at most 50 characters
 - [ ] Stable builds: the version tag exists and builds with this recipe (or `STABLE=no`)
