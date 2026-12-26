@@ -652,6 +652,8 @@ build_all()
 	# keep both indexes valid even when there are no packages yet
 	eptrepo index "$REPO" > /dev/null
 	eptrepo index "$REPO/nightly" > /dev/null
+	# every man page by name, for ELKS's man
+	eptrepo man "$REPO" > /dev/null || log "warning: man pages not updated"
 	# the home page; EPT_URL is the address it shows, the recipes give the
 	# project links and recipes/mirrors the other repositories
 	eptrepo html "$REPO" "$RECIPES" > /dev/null
@@ -678,6 +680,7 @@ remove_pkgs()
 		[ -f "$RECIPES/$name.pkg" ] &&
 			log "WARNING: $RECIPES/$name.pkg still exists: the next build publishes $name again"
 	done
+	eptrepo man "$REPO" > /dev/null || log "warning: man pages not updated"
 	eptrepo html "$REPO" "$RECIPES" > /dev/null
 }
 

@@ -14,6 +14,7 @@
 #               <file> <dest> ...
 #   eptrepo remove <repo> <name> ...
 #   eptrepo tree <dir> <dest>
+#   eptrepo man <repo>
 #   eptrepo index <repo>
 #   eptrepo html <repo> [<recipes>]
 #
@@ -39,6 +40,10 @@
 # As with add, a symlink becomes a copy of its target inside <dir>, and names
 # and files that cannot be published are reported and left out. Each file's
 # "<md5> <size>" is in <dest>/.sum/<path>.
+# man publishes every man page of <repo> in <repo>/man, replacing it when
+# complete, for ELKS's man to read over the network: <section>/<name>, and
+# <name> for when no section is asked for. Of pages with the same name, ELKS's
+# own (<repo>/elks) come first, then those of releases, then of nightlies.
 # html writes <repo>/index.html, a home page with instructions and the
 # packages of <repo> and <repo>/nightly. EPT_URL is the address it gives for
 # the repository, default http://ept-repo.com. From a <recipes> directory
@@ -161,6 +166,36 @@ tree()
 	[ ! -d "$dest" ] || mv "$dest" "$stage.old"
 	mv "$stage" "$dest"
 	echo "$dest: `find "$dest" -path "$dest/.sum" -prune -o -type f -print | wc -l | tr -d ' '` files"
+}
+
+# manpages <repo>: every man page, by name, in <repo>/man
+manpages()
+{
+	[ -d "$1/pool" ] || die "$1/pool: no such directory"
+	repo=`cd "$1" && pwd -P`
+	stage=$repo/.man.$$
+	trap 'rm -rf "$stage" "$stage.old"' EXIT
+	rm -rf "$stage"
+	mkdir "$stage"
+	# the first page of a name stays, so in the order they are preferred
+	for root in "$repo/elks" "$repo"/pool/*/ "$repo"/nightly/pool/*/; do
+		for n in 1 2 3 4 5 6 7 8 9; do
+			for f in "${root%/}/lib/man$n"/*."$n"; do
+				[ -f "$f" ] && [ ! -L "$f" ] || continue
+				name=`basename "$f" ".$n"`
+				# a digit is a section, here as for man
+				case "$name" in [1-9]) continue;; esac
+				[ ! -e "$stage/$n/$name" ] || continue
+				mkdir -p "$stage/$n"
+				cp "$f" "$stage/$n/$name"
+				[ -e "$stage/$name" ] || ln "$stage/$n/$name" "$stage/$name"
+			done
+		done
+	done
+	chmod -R u=rwX,go=rX "$stage"
+	[ ! -d "$repo/man" ] || mv "$repo/man" "$stage.old"
+	mv "$stage" "$repo/man"
+	echo "$repo/man: `find "$repo/man" -mindepth 2 -type f | wc -l | tr -d ' '` pages"
 }
 
 # note <message>: report a file that cannot be published
@@ -571,6 +606,7 @@ case "$1" in
 add)	shift; add "$@";;
 remove)	[ $# -ge 3 ] || usage; shift; remove "$@";;
 tree)	[ $# -eq 3 ] || usage; tree "$2" "$3";;
+man)	[ $# -eq 2 ] || usage; manpages "$2";;
 index)	[ $# -eq 2 ] || usage; index "$2";;
 html)	[ $# -eq 2 ] || [ $# -eq 3 ] || usage; html "$2" "$3";;
 *)	usage;;
