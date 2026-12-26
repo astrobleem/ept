@@ -13,6 +13,7 @@
 #   eptrepo add [-s] [-d <text>] [-r <names>] [-e <elks>] <repo> <name> <version>
 #               <file> <dest> ...
 #   eptrepo remove <repo> <name> ...
+#   eptrepo tree <dir> <dest>
 #   eptrepo index <repo>
 #   eptrepo html <repo> [<recipes>]
 #
@@ -33,6 +34,10 @@
 # remove takes packages out of <repo> and, if it has one, <repo>/nightly, and
 # makes their indexes again. ept then shows them as gone; installed copies
 # keep working until "ept remove".
+# tree publishes the files of <dir> as plain files in <dest>, replacing it
+# when complete: ELKS's own files for "ept install bin/ls", in <repo>/elks.
+# As with add, a symlink becomes a copy of its target inside <dir>, and names
+# and files that cannot be published are reported and left out.
 # html writes <repo>/index.html, a home page with instructions and the
 # packages of <repo> and <repo>/nightly. EPT_URL is the address it gives for
 # the repository, default http://ept-repo.com. From a <recipes> directory
@@ -122,6 +127,30 @@ remove()
 	index "$repo"
 	[ -d "$repo/nightly/pool" ] && index "$repo/nightly"
 	:
+}
+
+tree()
+{
+	src=$1 dest=$2
+	[ -d "$src" ] || die "$src: no such directory"
+	parent=`dirname "$dest"`
+	mkdir -p "$parent"
+	parent=`cd "$parent" && pwd -P`
+	dest=$parent/`basename "$dest"`
+	stage=$parent/.tree.$$
+	trap 'rm -rf "$stage" "$stage.list" "$stage.bad" "$stage.old"' EXIT
+	rm -rf "$stage"
+	mkdir "$stage"
+	addtree "$src" /
+	dropnames
+	resolvelinks
+	dropbad
+	[ -s "$stage.bad" ] && echo "eptrepo: `wc -l < "$stage.bad" | tr -d ' '` files skipped" >&2
+	[ "`find "$stage" -type f | head -1`" ] || die "$src: no files to publish"
+	chmod -R u=rwX,go=rX "$stage"
+	[ ! -d "$dest" ] || mv "$dest" "$stage.old"
+	mv "$stage" "$dest"
+	echo "$dest: `find "$dest" -type f | wc -l | tr -d ' '` files"
 }
 
 # note <message>: report a file that cannot be published
@@ -531,6 +560,7 @@ EOF
 case "$1" in
 add)	shift; add "$@";;
 remove)	[ $# -ge 3 ] || usage; shift; remove "$@";;
+tree)	[ $# -eq 3 ] || usage; tree "$2" "$3";;
 index)	[ $# -eq 2 ] || usage; index "$2";;
 html)	[ $# -eq 2 ] || [ $# -eq 3 ] || usage; html "$2" "$3";;
 *)	usage;;

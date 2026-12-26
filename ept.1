@@ -6,6 +6,7 @@ ept \- ELKS Package Tool
 \fBept list\fR [\fB\-n\fR]
 \fBept search\fR [\fB\-n\fR] [\fItext\fR]
 \fBept install\fR [\fB\-n\fR] [\fB\-r\fR] \fIpkg\fR ...
+\fBept install\fR \fIpath\fR ...
 \fBept update\fR
 \fBept remove\fR \fIpkg\fR ...
 .fi
@@ -32,6 +33,10 @@ the name or description, in any case.
 Install or update the packages named. It shows the space and files
 needed next to what is free, and asks once. Only files that changed
 are downloaded. Scripts answer with: echo | ept install \fIpkg\fR
+.IP
+A \fIpath\fR (anything with a /, as bin/ls) is a file of ELKS itself,
+from a build of ELKS's latest code: it replaces the file, keeping its
+mode, without asking and without recording it.
 .TP
 .B update
 Update everything installed, each package from the channel it was
@@ -81,6 +86,7 @@ ept list | more
 ept search ssh
 ept install fetch
 ept install -n w16
+ept install bin/ls
 ept update
 .fi
 .SH NOTES

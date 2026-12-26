@@ -11,6 +11,7 @@
  *   ept list [-n]                 what the repositories have, and what is installed
  *   ept search [-n] [<text>]      packages by name or description     (full only)
  *   ept install [-n] [-r] <pkg> ...   install or update packages      (options full only)
+ *   ept install <path> ...        ELKS's own file (bin/ls), from <repo>/elks/<path>
  *   ept update                    update everything installed         (full only)
  *   ept remove <pkg> ...          remove packages
  *   -n   the nightly builds instead of the tagged releases (full only)
@@ -377,8 +378,8 @@ static void onalarm(int sig)
 static int get(const char *rpath, int fd, long size, const char *sum)
 {
     int s, n, i, hdr = 1, nl = 0, slen = 0, rc = -1;
-    unsigned long total = 0, mark = size;
-    char status[12];
+    unsigned long total = 0, mark = size, len = 0;
+    char status[12], *p;
     struct sockaddr_in a;
 
 #ifndef TINY
@@ -451,6 +452,9 @@ static int get(const char *rpath, int fd, long size, const char *sum)
         }
         if (hdr)
             continue;
+        for (p = buf; p + 16 < buf + i; p++)    /* the header just ended: its length */
+            if (!strncmp(p, "Content-Length: ", 16))
+                len = atoun(p + 16, 10);
 #ifndef TINY
         if (from && !strncmp(status + 9, "20", 2)) {    /* the reply to a resume */
             if (status[11] == '6')
@@ -487,6 +491,8 @@ static int get(const char *rpath, int fd, long size, const char *sum)
             mark += size;
         }
     }
+    if (size < 0 && len)
+        size = len;                     /* not known before: as the server says */
     if (n >= 0 && !hdr && (size < 0 || total == size)) {
         why = MSG("checksum mismatch", "e5");
         if (!sum || !md5_check(sum))
@@ -1107,10 +1113,24 @@ static int unchanged(void)
 }
 #endif
 
+/* create the parent directories of path, and name tmp, the download, there */
+static void mkparents(void)
+{
+    char *p;
+
+    for (p = path + strlen(ROOT) + 1; *p; p++)
+        if (*p == '/') {
+            *p = '\0';
+            mkdir(path, 0755);
+            *p = '/';
+        }
+    strcpy(tmp, path);
+    strcpy(strrchr(tmp, '/') + 1, "ept~");
+}
+
 /* download and install one file of the package */
 static void fileline(char *s)
 {
-    char *p;
     unsigned n;
 
     if (bad || !pkgline(s) || strcmp(f[0], pkg))
@@ -1156,14 +1176,7 @@ static void fileline(char *s)
     out("\n");
     strcpy(path, ROOT);
     strcat(path, f[5]);
-    for (p = path + strlen(ROOT) + 1; *p; p++)  /* create the parent directories */
-        if (*p == '/') {
-            *p = '\0';
-            mkdir(path, 0755);
-            *p = '/';
-        }
-    strcpy(tmp, path);
-    strcpy(strrchr(tmp, '/') + 1, "ept~");
+    mkparents();
 #ifdef TINY
     strcpy(rpath, "/pool/");
 #else
@@ -1404,9 +1417,45 @@ static int upall(void)
 }
 #endif
 
+/* ept install <path>: ELKS's own file, from <repo>/elks/<path> (a build of
+ * ELKS's latest code), over the old one. It is not recorded: ELKS's files
+ * belong to no package. The old file's mode is kept */
+static int getfile(char *name)
+{
+    struct stat st;
+    int mode;
+
+    if (*name == '/')
+        name++;
+    mode = strncmp(name, "bin/", 4) ? 0644 : 0755;
+    strcpy(rpath, "/elks/");
+    strcat(rpath, name);
+    if (badpath(rpath + 5)) {
+        say(MSG("bad path: ", "e8 "), name);
+        return 1;
+    }
+    strcpy(path, ROOT);
+    strcat(path, rpath + 5);
+    mkparents();
+    if (stat(path, &st) == 0)
+        mode = st.st_mode & 07777;
+#ifdef TINY
+    out("...\n");
+#else
+    setrepo(0);                         /* the primary repository */
+    out("Installing ");
+    out(rpath + 5);
+    out(" from ELKS\n");
+#endif
+    if (fetch(rpath, tmp, -1, NULL) != 0 || replace(tmp, path) != 0)
+        return 1;
+    chmod(path, mode);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
-    int i, rc = 0;
+    int i, j, rc = 0;
 #ifndef TINY
     unsigned t;
 #endif
@@ -1437,6 +1486,7 @@ int main(int argc, char **argv)
             "usage: ept list [-n]\n"
             "       ept search [-n] [<text>]\n"
             "       ept install [-n] [-r] <pkgs>\n"
+            "       ept install <path>      (ELKS's own, e.g. bin/ls)\n"
             "       ept update\n"
             "       ept remove <pkgs>\n");
         return 1;
@@ -1447,10 +1497,21 @@ int main(int argc, char **argv)
             rc |= remove_(argv[i]);
         return rc;
     }
+#ifndef TINY
+    readcfg();
+#endif
+    if (argv[1][0] == 'i') {            /* ELKS's files first: they need no package list */
+        for (i = j = 2; i < argc; i++)
+            if (strchr(argv[i], '/'))
+                rc |= getfile(argv[i]);
+            else
+                argv[j++] = argv[i];
+        if ((argc = j) == 2)
+            return rc;
+    }
 #ifdef TINY
     out("...\n");                       /* fetching the package list */
 #else
-    readcfg();
     if (argv[1][0] == 's')
         text = argc > 2 ? argv[2] : "";
     listing = argv[1][0] == 'l' || text;
@@ -1488,7 +1549,7 @@ int main(int argc, char **argv)
 #endif
     }
     if (total && !ask())
-        return 0;
+        return rc;
     for (i = 2; i < argc; i++) {
 #ifndef TINY
         if (argv == ups)

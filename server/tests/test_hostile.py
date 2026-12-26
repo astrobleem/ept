@@ -116,5 +116,43 @@ class DropNamesTests(unittest.TestCase):
             self.assertEqual(published, ['VERSION', 'bin/tool', 'payload'])
 
 
+
+class TreeTests(unittest.TestCase):
+    """eptrepo tree publishes ELKS's own build output (for ept install bin/ls)
+    as root, so the tree it is given is treated as a package's files are."""
+
+    def test_hostile_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = root / 'outside'
+            outside.mkdir()
+            (outside / 'victim').symlink_to('/payload')
+            src = root / 'target'
+            (src / 'bin').mkdir(parents=True)
+            (src / 'etc').mkdir()
+            (src / 'bin' / 'ps').write_text('ps\n')
+            (src / 'bin' / 'uptime').symlink_to('ps')                   # a link within the tree
+            (src / 'etc' / 'passwd').write_text('elks passwd\n')
+            (src / 'bin' / 'abs').symlink_to('/etc/passwd')            # absolute: ELKS's own /etc/passwd
+            (src / 'bin' / 'escape').symlink_to('../../../../../../etc/hostname')
+            (src / 'bin' / 'dangling').symlink_to('nosuch')
+            evil = Path(str(src / 'a') + '\n' + str(outside))
+            evil.mkdir(parents=True)
+            (evil / 'victim').symlink_to('/payload')
+            (src / 'payload').write_text('attacker\n')
+            dest = root / 'repo' / 'elks'
+            dest.mkdir(parents=True)
+            (dest / 'old').write_text('replaced\n')
+            result = subprocess.run([EPTREPO, 'tree', str(src), str(dest)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(str((outside / 'victim').readlink()), '/payload')
+            files = sorted(str(p.relative_to(dest)) for p in dest.rglob('*') if p.is_file())
+            self.assertEqual(files, ['bin/abs', 'bin/ps', 'bin/uptime', 'etc/passwd', 'payload'])
+            self.assertEqual((dest / 'bin' / 'uptime').read_text(), 'ps\n')
+            self.assertEqual((dest / 'bin' / 'abs').read_text(), 'elks passwd\n')
+            self.assertFalse([p for p in dest.rglob('*') if p.is_symlink()])
+            self.assertEqual(sorted(p.name for p in (root / 'repo').iterdir()), ['elks'])
+
+
 if __name__ == '__main__':
     unittest.main()

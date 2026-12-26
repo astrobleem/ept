@@ -122,6 +122,63 @@ sandbox()
 	return $rc
 }
 
+# ELKS's own files, for "ept install bin/ls": the whole HD tree (every
+# application, as on ELKS's hard disk images) of the ELKS commit the toolchain
+# was built from, built in a sandbox and published as plain files in
+# $REPO/elks. Only rebuilt when ELKS has changed. A failure leaves the files
+# already published as they were.
+update_elkstree()
+{
+	local tc cur new out size
+	tc=$(toolchain)
+	cur=${tc##*/}
+	[ -n "$cur" ] && [ -d "$tc/elks" ] || return 1
+	[ "$(cat "$WORK/elkstree.commit" 2>/dev/null)" = "$cur" ] && [ -d "$REPO/elks" ] && return 0
+	new=$WORK/elkstree
+	wipe "$new" || return 1
+	cp -a "$tc/elks" "$new" || return 1
+	chown -R "$SANDBOX_UID:$SANDBOX_UID" "$new" || return 1
+	log "building ELKS ${cur:0:7} for ept install bin/..."
+	: > "$WORK/elkstree.log"
+	# make: everything; hd32-minix: target/ with every application in it
+	# mkcfg: the keymap list, otherwise made only by "make config"; then
+	# autoconf.h again, with the keymap the config chooses
+	sandbox elkstree "$WORK/elkstree.log" '
+		set -e
+		cd "$ELKS"
+		(cd elks/arch/i86/drivers/char/KeyMaps && ./mkcfg)
+		rm -f include/autoconf.h
+		make -s include/autoconf.h
+		make -s
+		make -s -C image hd32-minix
+	' -v "$new:$ELKS" -v "$tc/ia16-elf:/usr/ia16-elf:ro" || {
+		log "ERROR: ELKS build failed, see $WORK/elkstree.log"
+		tail -20 "$WORK/elkstree.log" | cut -c1-200
+		return 1
+	}
+	# collected as a package's files are: in a new sandbox, size limited, and
+	# published by eptrepo, which keeps symlinks and odd names inside the tree
+	out=$WORK/out/elkstree
+	wipe "$out" || return 1
+	mkdir -p "$out" && chown "$SANDBOX_UID:$SANDBOX_UID" "$out" || return 1
+	sandbox elkstree-files "$WORK/elkstree.log" "$STAGE_SCRIPT" -w "$new" -v "$new:$new:ro" \
+		-v "$out:/out" -e EPT_FILES="target:/" || {
+		log "ERROR: cannot collect ELKS's files, see $WORK/elkstree.log"
+		return 1
+	}
+	chown -R "$(id -u):$(id -g)" "$out" || return 1
+	size=$(du -sb "$out" | cut -f1)
+	if [ "$size" -gt "$OUT_LIMIT" ]; then
+		log "ERROR: ELKS's files have $size bytes, more than OUT_LIMIT=$OUT_LIMIT"
+		return 1
+	fi
+	eptrepo tree "$out/1" "$REPO/elks" > /dev/null || { log "ERROR: cannot publish $REPO/elks"; return 1; }
+	echo "$cur" > "$WORK/elkstree.commit"
+	wipe "$new"
+	wipe "$out"
+	log "ELKS ${cur:0:7} files published: $(find "$REPO/elks" -type f | wc -l) files"
+}
+
 # Make sure sandboxes can be started and see $WORK where this script does
 check_sandbox()
 {
@@ -568,6 +625,7 @@ build_all()
 	mkdir -p "$WORK/git" "$WORK/log" "$REPO/pool" "$REPO/nightly/pool"
 	check_sandbox || return 1
 	update_elks || return 1
+	update_elkstree || log "warning: ELKS's own files not updated"
 	update_recipes || return 1
 	if [ "$1" = --all ]; then
 		log "rebuilding every recipe"
