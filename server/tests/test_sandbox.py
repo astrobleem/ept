@@ -38,6 +38,7 @@ class SandboxTests(unittest.TestCase):
         tc = self.work / 'toolchain' / 'test'
         (tc / 'elks').mkdir(parents=True)
         (tc / 'elks' / 'marker').write_text('elks\n')
+        (tc / 'elks' / 'elkscmd').mkdir()     # eptrepo add -e checks it is an ELKS tree
         (tc / 'ia16-elf').mkdir()
         (self.work / 'toolchain' / 'current').write_text('test\n')
         self.source.mkdir()

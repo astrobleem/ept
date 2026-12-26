@@ -186,13 +186,23 @@ resolvelinks()
 
 # Remove what the index cannot list: names with other characters than
 # checkword allows, and anything that is not a regular file.
+# dropnames: before anything reads a list of the staged names one per line,
+# remove those with other characters than letters, digits and . _ + - (a
+# newline in a name would make a line of the list another path). find -exec
+# does the removing, so nothing here splits names at newlines.
+dropnames()
+{
+	find "$stage" -mindepth 1 -name '*[!A-Za-z0-9._+-]*' -prune -exec sh -c '
+		for f; do
+			echo "eptrepo: ${f#"$0"}: name has characters other than letters, digits and . _ + -" >&2
+			echo x
+			rm -rf "$f"
+		done' "$stage" {} + >> "$stage.bad"
+}
+
+# dropbad: anything left that is not a regular file or a directory
 dropbad()
 {
-	find "$stage" -mindepth 1 -name '*[!A-Za-z0-9._+-]*' -prune -print > "$stage.list"
-	while IFS= read -r f; do
-		note "${f#"$stage"}: name has characters other than letters, digits and . _ + -"
-	done < "$stage.list"
-	find "$stage" -mindepth 1 -name '*[!A-Za-z0-9._+-]*' -prune -exec rm -rf {} +
 	find "$stage" ! -type f ! -type d > "$stage.list"
 	while IFS= read -r f; do
 		note "${f#"$stage"}: not a regular file"
@@ -292,6 +302,7 @@ add()
 		shift 2
 	done
 	[ $# -eq 0 ] || usage
+	dropnames
 	resolvelinks
 	dropbad
 	if [ -s "$stage.bad" ]; then
