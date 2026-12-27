@@ -1332,7 +1332,7 @@ static int install(char *name)
 #endif
     eachline(idx, fileline);
     if (!found) {
-        say(MSG("no package named ", "e9 "), name);
+        say(MSG("no package named ", "no pkg "), name);
         return 1;
     }
     if (bad)
