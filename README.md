@@ -92,6 +92,7 @@ Every `REPO=` line in `/etc/ept.cfg` is a repository, up to 8 of them. Without t
 <repo>/pool/<name>/DESC         description, one line (optional)
 <repo>/pool/<name>/<dest>       each file at its install path, e.g. pool/lua/bin/lua
 <repo>/nightly/...              same layout again for nightly builds
+<repo>/man/<section>/<name>     every man page, for ELKS's man (also man/<name>)
 ```
 
 A project without tags only gets nightlies.
@@ -102,6 +103,7 @@ Each index line is `name version md5 size mode dest`; the file starts with `#ept
 eptrepo add [-s] [-d <text>] [-r <names>] [-e <elks>] <repo> <name> <version> <file> <dest> [<file> <dest> ...]
 eptrepo remove <repo> <name> ...
 eptrepo tree <dir> <dest>
+eptrepo man <repo>
 eptrepo index <repo>
 eptrepo html <repo>
 ```
@@ -117,6 +119,8 @@ A package is also refused if it would install a file that another package instal
 `eptrepo remove` takes packages out of `<repo>` and its `nightly/`, and makes both indexes again. Deleting a recipe does not unpublish its package; on the build server run `ept-build remove <name>` after the deletion is pushed, which also drops the builder's clone and log. `ept list` then shows the package as gone (`-`) for anyone who has it installed; their copy keeps working until `ept remove`.
 
 `eptrepo tree` publishes a directory as plain files in `<dest>`, replacing it once complete; the builder uses it for ELKS's own files in `<repo>/elks`. Symlinks, names and files are treated as for `add`. Each file's MD5 and size go in `<dest>/.sum/<path>`, as `<md5> <size>`, which ept checks the file against.
+
+`eptrepo man` publishes every man page in the repository by name in `<repo>/man/`, so that ELKS's `man` can show a page that is not installed: `man/<section>/<name>`, and `man/<name>` for when no section is given. When several pages have the same name, ELKS's own (from `<repo>/elks`) come first, then those of release packages, then nightlies. The builder makes it again after every build cycle.
 
 `eptrepo index` builds the list from whatever is in `pool/`, so a package can also be maintained by hand: copy the files to `pool/<name>/`, write `pool/<name>/VERSION` (and `DESC` if you like), and run `eptrepo index <repo>`.
 
