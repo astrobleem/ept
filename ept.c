@@ -1545,7 +1545,7 @@ int main(int argc, char **argv)
             goto ask;                   /* only files: no package list needed */
     }
 #ifdef TINY
-    out("...\n");                       /* fetching the package list */
+    out("...\r");                       /* fetching the package list; printed over */
 #else
     if (argv[1][0] == 's')
         text = argc > 2 ? argv[2] : "";

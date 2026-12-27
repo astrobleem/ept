@@ -1,0 +1,10 @@
+# elkirc: IRC client
+DESC="Small IRC client"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/ghaerr/elkirc.git
+# no release tags yet: nightly only until there is one
+STABLE=no
+BUILD="make ELKS=1"
+FILES="elkirc:/bin/elkirc
+man/elkirc.1:/lib/man1/elkirc.1"

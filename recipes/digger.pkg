@@ -1,0 +1,10 @@
+# digger: Digger Remastered for ELKS (CGA, PC speaker)
+DESC="Digger, the classic arcade game, for CGA"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/Vutshi/ELKS-Digger.git
+# no release tags yet: nightly only until there is one
+STABLE=no
+BUILD="make -C elks TOPDIR=$ELKS"
+FILES="elks/digger:/bin/digger
+elks/digtitle.bmp:/lib/digtitle.bmp"

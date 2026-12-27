@@ -1,0 +1,7 @@
+# kilomacs: the Kilo editor with Emacs keys, built with Open Watcom
+DESC="Small text editor with Emacs keys (run emacs)"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/rafael2k/kilomacs.git
+BUILD="PATH=$WATCOM/binl64:$PATH make TOPDIR=$ELKS"
+FILES="emacs:/bin/emacs"

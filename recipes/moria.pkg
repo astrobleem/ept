@@ -1,0 +1,12 @@
+# moria: UMoria cut down to fit ELKS, built with Open Watcom
+DESC="Moria, a roguelike dungeon game"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/tyama501/ELKSmoria.git
+# its release tags are named elksmoria_<version>, so the builder cannot pick the newest
+STABLE_TAG=elksmoria_0.3.2
+BUILD="PATH=$WATCOM/binl64:$PATH make TOPDIR=$ELKS"
+FILES="moria:/bin/moria
+elks/morifile/newselks:/lib/moria/newselks
+elks/morifile/origcmds:/lib/moria/origcmds
+elks/morifile/roglcmds:/lib/moria/roglcmds"

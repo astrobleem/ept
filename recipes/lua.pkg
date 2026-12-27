@@ -1,0 +1,7 @@
+# lua: Lua 5.5 for ELKS, built with Open Watcom (license: MIT, at the end of lua.h)
+DESC="Lua 5.5 programming language"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/rafael2k/lua.git
+BUILD="PATH=$WATCOM/binl64:$PATH make -f Makefile.elks TOPDIR=$ELKS"
+FILES="lua:/bin/lua"
