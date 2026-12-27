@@ -387,7 +387,7 @@ static int get(const char *rpath, int fd, long size, const char *sum)
 #endif
 
 #ifdef TINY
-    why = "e1";                         /* cannot reach the server */
+    why = "cannot connect";             /* no code: a new user meets this one first */
 #else
     strcpy(whyb, "cannot reach ");
     strcat(whyb, RHOST);
