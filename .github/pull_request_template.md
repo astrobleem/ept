@@ -4,7 +4,7 @@
 
 ### Recipe checklist
 
-- [ ] The project's repository has a license (and so does anything `FETCH` downloads)
+- [ ] The project has a license, in a license file, its README or its source (and so does anything `FETCH` downloads)
 - [ ] `FILES` installs no license files
 - [ ] `REPLACES` is only set where the package installs another package's or ELKS's files on purpose
 - [ ] `BUILD` only builds the project's own source; anything else is in `FETCH`, pinned with its SHA-256
