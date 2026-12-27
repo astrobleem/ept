@@ -1,0 +1,11 @@
+# doom: Doom for ELKS (episode 1), built with Open Watcom (medium model) and NASM
+DESC="Doom, episode 1 (1.6M, hard disk only)"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/FrenkelS/elksdoom.git
+BUILD="PATH=$WATCOM/binl64:$PATH LIBC=$ELKS/libc/libcm.lib
+INCLUDE=$ELKS/libc/include:$ELKS/include:$ELKS/elks/include:$WATCOM/h
+export PATH LIBC INCLUDE
+sh compelks.sh"
+FILES="elksdoom:/bin/doom
+elksdoom.wad:/lib/elksdoom.wad"

@@ -1,0 +1,9 @@
+# imgview: elks-viewer, built with Open Watcom (license: GPL v2 or later, in its sources)
+DESC="Image viewers: jpgview, bmpview, ppmview"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/rafael2k/elks-viewer.git
+BUILD="PATH=$WATCOM/binl64:$PATH make -f Makefile.owc TOPDIR=$ELKS"
+FILES="jpgview:/bin/jpgview
+bmpview:/bin/bmpview
+ppmview:/bin/ppmview"

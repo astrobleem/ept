@@ -1,0 +1,9 @@
+# memopad: D-Flat's text editor (license: public domain, license.txt)
+DESC="Text editor with menus and windows (D-Flat)"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/ghaerr/dflat.git
+# no release tags yet: nightly only until there is one
+STABLE=no
+BUILD="make -f Makefile.elks TOPDIR=$ELKS ELKSCMD_DIR=$ELKS/elkscmd"
+FILES="memopad:/bin/memopad"

@@ -3,6 +3,8 @@ DESC="Compress and unpack .gz and .tgz files"
 # a newer build of an app ELKS can ship (elkscmd/ExtApplications)
 REPLACES="elks"
 GIT=https://github.com/rafael2k/zlib.git
+# its 0.1 tag does not build with the current ELKS C library: nightly only until there is a newer one
+STABLE=no
 BUILD="PATH=$WATCOM/binl64:$PATH make -f elks/Makefile.elks TOPDIR=$ELKS"
 FILES="gzip:/bin/gzip
 untgz:/bin/untgz"

@@ -1,0 +1,13 @@
+# ngircd: IRC server, built with Open Watcom (license: GPL v2 or later, in its sources)
+DESC="IRC server for up to 5 users (run ngircd -n)"
+# a newer build of an app ELKS can ship (elkscmd/ExtApplications)
+REPLACES="elks"
+GIT=https://github.com/parabyte/ngircd-elks.git
+# no release tags yet: nightly only until there is one
+STABLE=no
+# the repository holds a built ngircd.os2: clean first, so that it is not what gets installed
+BUILD="PATH=$WATCOM/binl64:$PATH
+make -f Makefile.owc TOPDIR=$ELKS NGIRCD_DIR=. clean
+make -f Makefile.owc TOPDIR=$ELKS NGIRCD_DIR=."
+FILES="ngircd.os2:/bin/ngircd
+ngircd.cnf:/etc/ngircd.cnf"

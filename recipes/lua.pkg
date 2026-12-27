@@ -3,5 +3,7 @@ DESC="Lua 5.5 programming language"
 # a newer build of an app ELKS can ship (elkscmd/ExtApplications)
 REPLACES="elks"
 GIT=https://github.com/rafael2k/lua.git
+# its 0.4 tag has no ELKS makefile: nightly only until there is a newer one
+STABLE=no
 BUILD="PATH=$WATCOM/binl64:$PATH make -f Makefile.elks TOPDIR=$ELKS"
 FILES="lua:/bin/lua"

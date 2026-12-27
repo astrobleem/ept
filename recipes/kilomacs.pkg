@@ -3,5 +3,7 @@ DESC="Small text editor with Emacs keys (run emacs)"
 # a newer build of an app ELKS can ship (elkscmd/ExtApplications)
 REPLACES="elks"
 GIT=https://github.com/rafael2k/kilomacs.git
+# its v0.1 tag predates the name emacs: nightly only until there is a newer one
+STABLE=no
 BUILD="PATH=$WATCOM/binl64:$PATH make TOPDIR=$ELKS"
 FILES="emacs:/bin/emacs"
