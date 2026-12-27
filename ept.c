@@ -373,6 +373,8 @@ static void onalarm(int sig)
 {
 }
 
+static char full;               /* a write failed: trying again will not help */
+
 /* GET <path> into fd. 0 on a complete 200 reply of size bytes (any size if
  * size < 0) whose md5 matches sum (if sum) */
 static int get(const char *rpath, int fd, long size, const char *sum)
@@ -481,6 +483,7 @@ static int get(const char *rpath, int fd, long size, const char *sum)
         }
         n -= i;
         if (write(fd, buf + i, n) != n) {
+            full = 1;
             why = MSG("write error", "e4");
             goto done;
         }
@@ -575,7 +578,7 @@ static int fetch(const char *rpath, const char *file, long size, const char *sum
         if (from > before)
             try = 0;                    /* it got further: the tries start over */
 #endif
-        if (try == TRIES)
+        if (try == TRIES || full)       /* each try leaves ktcp a connection to hold */
             break;
 #ifndef TINY
         {   /* give ktcp a moment: closed connections hold its memory for a while */
