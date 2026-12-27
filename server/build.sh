@@ -225,7 +225,8 @@ update_elks()
 	fi
 	# up to date, unless Open Watcom is installed and its libc is missing
 	[ "$head" = "$cur" ] && [ -d "$WORK/toolchain/$cur/ia16-elf" ] &&
-		{ [ ! -x "$WATCOM/binl64/owcc" ] || [ -f "$WORK/toolchain/$cur/elks/libc/libcl.lib" ]; } && return 0
+		{ [ ! -x "$WATCOM/binl64/owcc" ] || { [ -f "$WORK/toolchain/$cur/elks/libc/libcs.lib" ] &&
+			[ -f "$WORK/toolchain/$cur/elks/libc/libcm.lib" ] && [ -f "$WORK/toolchain/$cur/elks/libc/libcl.lib" ]; }; } && return 0
 	new=$WORK/toolchain/new
 	wipe "$new" || return 1
 	mkdir -p "$new"
@@ -250,12 +251,16 @@ update_elks()
 		tail -20 "$WORK/elks-libc.log" | cut -c1-200
 		return 1
 	}
-	# Open Watcom large-model libc (libcl.lib), for packages built with owcc.
+	# Open Watcom libc in the small, medium and large models (libcs.lib, libcm.lib,
+	# libcl.lib), for packages built with owcc.
 	# A failure here only affects those packages, so it is not fatal.
 	: > "$WORK/elks-owlibc.log"
 	sandbox elks-ow "$WORK/elks-owlibc.log" '
 		[ -x "$WATCOM/binl64/owcc" ] || exit 0
-		cd "$ELKS/libc" && PATH=$WATCOM/binl64:$PATH make -s -f watcom.mk MODEL=l
+		cd "$ELKS/libc" || exit 1
+		for model in s m l; do
+			PATH=$WATCOM/binl64:$PATH make -s -f watcom.mk MODEL=$model || exit 1
+		done
 	' -v "$new/elks:$ELKS" || {
 		log "ERROR: Open Watcom libc build failed, see $WORK/elks-owlibc.log"
 		tail -20 "$WORK/elks-owlibc.log" | cut -c1-200

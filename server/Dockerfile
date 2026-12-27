@@ -33,6 +33,12 @@ RUN mkdir -p $WATCOM \
  && rm -rf $WATCOM/binnt $WATCOM/binnt64 $WATCOM/binp $WATCOM/binw \
  && test -x $WATCOM/binl64/owcc
 
+# NASM, for packages with assembly for Open Watcom (Doom). Its own layer, so
+# that adding it does not fetch a new Open Watcom.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends nasm \
+ && rm -rf /var/lib/apt/lists/*
+
 # Docker's command line client, which the builder starts the sandboxes with.
 # Ubuntu only packages it together with the daemon, so it comes from Docker's
 # repository; the key is checked against Docker's published fingerprint.
