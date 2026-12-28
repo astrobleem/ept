@@ -786,7 +786,7 @@ static int update(void)
         } else if (quiet && notfound)
             none++;
         else if (listing && access(idx, 0) == 0) {
-            out("Using the saved package list\n");
+            out("Using the saved list\n");
             LIVE |= 1 << i;
         } else if (nrepo > 1)
             say("skipping ", repos[i]);
