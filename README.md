@@ -56,7 +56,7 @@ It works like the full ept, except:
 - There is no `search`, and no `New package:` notices.
 - `list` leaves out installed packages that the repository no longer has (the full ept shows them with `-`).
 - Its usage is in `man ept`; given wrong arguments or any option it only says `see man ept`.
-- It prints `...` while it fetches, installs or removes, and reports errors as codes (`ept: e5`); `man ept` lists them under DIAGNOSTICS.
+- It prints `ept: ...` when it tries a download again, and reports errors as codes (`ept: e5`); `man ept` lists them under DIAGNOSTICS.
 - It does not check `#min` (see [Repository format](#repository-format)), so it never updates itself.
 - There is no `update`. To update everything, run `ept list` and `ept install` the packages that show `[<installed version>]><newer version>`.
 - There is no `-n`: it only uses the stable builds. For nightlies, `ept install ept` first.

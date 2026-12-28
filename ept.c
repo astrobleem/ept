@@ -1163,9 +1163,7 @@ static void fileline(char *s)
     if (bad || !pkgline(s) || strcmp(f[0], pkg))
         return;
     if (!found++) {
-#ifdef TINY
-        out("...\n");                   /* installing */
-#else
+#ifndef TINY
         strcpy(fver, f[1]);
 #endif
     }
@@ -1367,9 +1365,7 @@ static int remove_(char *name)
 #endif
         return 1;
     }
-#ifdef TINY
-    out("...\n");                       /* removing */
-#else
+#ifndef TINY
     out("Removing ");
     out(name);
     out("\n");
@@ -1547,9 +1543,7 @@ int main(int argc, char **argv)
         if ((argc = j) == 2)
             goto ask;                   /* only files: no package list needed */
     }
-#ifdef TINY
-    out("...\r");                       /* fetching the package list; printed over */
-#else
+#ifndef TINY
     if (argv[1][0] == 's')
         text = argc > 2 ? argv[2] : "";
     listing = argv[1][0] == 'l' || text;
