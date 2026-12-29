@@ -7,6 +7,7 @@ eptnames/modbrows:/bin/modbrows
 eptnames/unvgz:/bin/unvgz
 eptnames/playpc:/bin/playpc
 eptnames/playmod:/bin/playmod
+eptnames/modems:/bin/modems
 eptnames/playvgm:/bin/playvgm
 eptnames/playpcm:/bin/playpcm
 eptnames/playopl2:/bin/playopl2
