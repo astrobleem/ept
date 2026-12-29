@@ -12,6 +12,7 @@ eptnames/playpcm:/bin/playpcm
 eptnames/playopl2:/bin/playopl2
 eptnames/play26k:/bin/play26k
 eptnames/playtand:/bin/playtand
+eptnames/playtwin:/bin/playtwin
 eptnames/playmidi:/bin/playmidi
 eptnames/playgus:/bin/playgus
 eptnames/sdtandy:/bin/sdtandy
